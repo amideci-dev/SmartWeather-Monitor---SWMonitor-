@@ -20,6 +20,23 @@ export interface DolineData {
   sites: DolinaSite[];
 }
 
+export interface AvalancheRegion {
+  id: string;
+  name: string;
+  ratings: { level: string; lowerBound: string | null; upperBound: string | null }[];
+  problems: { type: string; aspects: string[]; lowerBound: string | null; upperBound: string | null }[];
+  tendency: string | null;
+}
+
+export interface AvalancheBulletin {
+  status: 'ok' | 'notPublished' | 'unavailable';
+  date?: string;
+  publishedAt?: string | null;
+  validUntil?: string | null;
+  regions: AvalancheRegion[];
+  sourceUrl: string;
+}
+
 interface LiveStationData {
   id: string;
   unreachable: boolean;
@@ -39,6 +56,7 @@ interface LiveWeatherResponse {
   alert?: LiveAlert;
   localForecasts?: LocalForecast[];
   doline?: DolineData;
+  avalanche?: AvalancheBulletin;
 }
 
 async function fetchLiveData(): Promise<LiveWeatherResponse> {

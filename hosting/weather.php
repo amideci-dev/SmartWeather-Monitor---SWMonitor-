@@ -697,6 +697,62 @@ function apply_rain_widget(array $st, ?array $r): array {
   return $st;
 }
 
+// ─── Bollettino valanghe Euregio (AINEVA Trentino, file EAWS JSON) ───
+const AVALANCHE_PAGE = 'https://valanghe.report/';
+const AVALANCHE_REGIONS = [
+  'IT-32-TN-13' => 'Primiero - Pale di San Martino',
+  'IT-32-TN-07' => 'Lagorai settentrionale',
+  'IT-32-TN-08' => 'Lagorai meridionale',
+];
+
+/** Date candidate (Europe/Rome): il bollettino della sera vale per il giorno dopo. */
+function avalanche_dates(): array {
+  $tz = new DateTimeZone('Europe/Rome');
+  $now = new DateTime('now', $tz);
+  $d = [];
+  if ((int)$now->format('H') >= 17) $d[] = (clone $now)->modify('+1 day')->format('Y-m-d');
+  $d[] = $now->format('Y-m-d');
+  $d[] = (clone $now)->modify('-1 day')->format('Y-m-d');
+  return array_values(array_unique($d));
+}
+
+function avalanche_url(string $date): string {
+  return "https://static.avalanche.report/eaws_bulletins/$date/$date-IT-32-TN.json";
+}
+
+function parse_avalanche(string $json, string $date): ?array {
+  $j = json_decode($json, true);
+  if (!is_array($j) || empty($j['bulletins']) || !is_array($j['bulletins'])) return null;
+  $regions = [];
+  $published = null; $until = null;
+  foreach (AVALANCHE_REGIONS as $id => $name) {
+    foreach ($j['bulletins'] as $b) {
+      $ids = array_map(fn($r) => $r['regionID'] ?? '', $b['regions'] ?? []);
+      if (!in_array($id, $ids, true)) continue;
+      $ratings = [];
+      foreach ($b['dangerRatings'] ?? [] as $r) {
+        $ratings[] = ['level' => (string)($r['mainValue'] ?? 'no_rating'),
+                      'lowerBound' => isset($r['elevation']['lowerBound']) ? (string)$r['elevation']['lowerBound'] : null,
+                      'upperBound' => isset($r['elevation']['upperBound']) ? (string)$r['elevation']['upperBound'] : null];
+      }
+      $problems = [];
+      foreach ($b['avalancheProblems'] ?? [] as $p) {
+        $problems[] = ['type' => (string)($p['problemType'] ?? ''), 'aspects' => array_values($p['aspects'] ?? []),
+                       'lowerBound' => isset($p['elevation']['lowerBound']) ? (string)$p['elevation']['lowerBound'] : null,
+                       'upperBound' => isset($p['elevation']['upperBound']) ? (string)$p['elevation']['upperBound'] : null];
+      }
+      $regions[] = ['id' => $id, 'name' => $name, 'ratings' => $ratings, 'problems' => $problems,
+                    'tendency' => $b['tendency'][0]['tendencyType'] ?? null];
+      $published = $published ?? ($b['publicationTime'] ?? null);
+      $until = $until ?? ($b['validTime']['endTime'] ?? null);
+      break;
+    }
+  }
+  if (!$regions) return null;
+  return ['status' => 'ok', 'date' => $date, 'publishedAt' => $published, 'validUntil' => $until,
+          'regions' => $regions, 'sourceUrl' => AVALANCHE_PAGE];
+}
+
 // ─── Raccolta ───
 function collect(): array {
   @set_time_limit(90);
@@ -712,6 +768,8 @@ function collect(): array {
   $urls['alert'] = ALERT_PAGE;
   foreach (LOCAL_FORECASTS as $c) $urls['fc:' . $c['id']] = 'https://meteo.report/var/data/forecasts/' . $c['file'] . '.json';
   foreach (DOLINE_SITES as $c) $urls['dl:' . $c['id']] = 'https://doline.meteotriveneto.it/decentlabscript/' . $c['slug'] . '.php';
+  $avDates = avalanche_dates();
+  foreach ($avDates as $i => $d) $urls['av:' . $i] = avalanche_url($d);
   foreach (RAIN_WIDGETS as $id => $u) $urls['rw:' . $id] = $u;
   foreach (WIND_WIDGETS as $id => $u) $urls['wd:' . $id] = $u;
   if (WU_API_KEY !== '') $urls['wu'] = 'https://api.weather.com/v2/pws/observations/current?stationId=' . urlencode(WU_STATION_ID) . '&format=json&units=m&apiKey=' . urlencode(WU_API_KEY);
@@ -753,11 +811,20 @@ function collect(): array {
     catch (Throwable $e) { $dl[] = ['id' => $c['id'], 'name' => $c['name'], 'role' => $c['role'], 'unreachable' => true, 'error' => $e->getMessage()]; }
   }
 
+  $avalanche = null; $avNetErr = false;
+  foreach ($avDates as $i => $d) {
+    $x = $r['av:' . $i] ?? null;
+    if (!$x) continue;
+    if ($x['code'] === 200 && $x['body'] !== '') { $avalanche = parse_avalanche($x['body'], $d); if ($avalanche) break; }
+    elseif ($x['code'] !== 404) $avNetErr = true;
+  }
+  if (!$avalanche) $avalanche = ['status' => $avNetErr ? 'unavailable' : 'notPublished', 'regions' => [], 'sourceUrl' => AVALANCHE_PAGE];
+
   return [
     'success' => true, 'timestamp' => gmdate('c'),
     'stations' => array_merge($html, $xml, [$wu]),
     'hydrometers' => $hy, 'snowStations' => $sn, 'alert' => $alert, 'localForecasts' => $fc,
-    'doline' => ['pageUrl' => DOLINE_PAGE, 'sites' => $dl],
+    'doline' => ['pageUrl' => DOLINE_PAGE, 'sites' => $dl], 'avalanche' => $avalanche,
   ];
 }
 

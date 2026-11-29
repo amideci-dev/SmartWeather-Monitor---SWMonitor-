@@ -37,7 +37,8 @@ import { ProfileSettings } from '@/components/layout/ProfileSettings';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { InstallPrompt } from '@/components/layout/InstallPrompt';
 import { SnowmakingCard } from '@/components/dashboard/SnowmakingCard';
-import { DolinaInfoCard } from '@/components/dashboard/DolinaInfoCard';
+import { DolineSection } from '@/components/dashboard/DolineSection';
+import { AvalancheCard } from '@/components/dashboard/AvalancheCard';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { usePreferences, isDark } from '@/lib/preferences';
 import { DEFAULT_SECTION_ORDER, getProfile, SectionId } from '@/lib/profiles';
@@ -253,6 +254,10 @@ const Index = () => {
                 </button>
               </div>
             )}
+            {/* Bollettino valanghe: sempre in alto, qualunque profilo */}
+            <div style={{ order: -2 }} className="empty:hidden">
+              <AvalancheCard bulletin={liveData?.avalanche} loading={isLiveLoading} />
+            </div>
             {/* ─── Summary Overview ─── */}
             <section id="riepilogo" className={sec('riepilogo').hidden ? 'hidden' : undefined} style={{ order: sec('riepilogo').order }}>
               <div className="flex items-center gap-2 mb-4">
@@ -326,13 +331,6 @@ const Index = () => {
                   <StationHeader station={station} />
                 </div>
 
-                {/* Doline delle Pale di San Martino: spiegazione per le stazioni di quota */}
-                {(station.id === 'fradusta' || station.id === 'rosetta') && (
-                  <div className="mt-4">
-                    <DolinaInfoCard doline={liveData?.doline} />
-                  </div>
-                )}
-
                 {/* Cards grid */}
                 <div className={`mt-4 grid gap-6 ${hasWind(station) ? 'lg:grid-cols-2' : 'lg:grid-cols-1 max-w-2xl'}`}>
                   <WeatherCard data={station.weather} />
@@ -405,6 +403,10 @@ const Index = () => {
                 ))}
               </div>
             </section>
+            {/* Doline: sottosezione in fondo, sempre dopo le altre */}
+            <div style={{ order: 500 }}>
+              <DolineSection doline={liveData?.doline} />
+            </div>
           </div>
         </main>
 

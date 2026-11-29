@@ -963,6 +963,82 @@ async function fetchDolina(cfg: typeof DOLINE_SITES[0]) {
   }
 }
 
+// ─── Bollettino valanghe Euregio (AINEVA Trentino, file EAWS JSON) ───
+const AVALANCHE_PAGE = 'https://valanghe.report/';
+const AVALANCHE_REGIONS: Record<string, string> = {
+  'IT-32-TN-13': 'Primiero - Pale di San Martino',
+  'IT-32-TN-07': 'Lagorai settentrionale',
+  'IT-32-TN-08': 'Lagorai meridionale',
+};
+
+/** Date candidate (Europe/Rome): il bollettino della sera vale per il giorno dopo. */
+function avalancheDates(now = new Date()): string[] {
+  const fmt = (d: Date) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', hour12: false }).format(now));
+  const day = 86400000;
+  const out = [];
+  if (hour >= 17) out.push(fmt(new Date(now.getTime() + day)));
+  out.push(fmt(now), fmt(new Date(now.getTime() - day)));
+  return [...new Set(out)];
+}
+
+const avalancheUrl = (d: string) => `https://static.avalanche.report/eaws_bulletins/${d}/${d}-IT-32-TN.json`;
+
+// deno-lint-ignore no-explicit-any
+function parseAvalanche(text: string, date: string): any | null {
+  // deno-lint-ignore no-explicit-any
+  let j: any;
+  try { j = JSON.parse(text); } catch { return null; }
+  if (!Array.isArray(j?.bulletins)) return null;
+  // deno-lint-ignore no-explicit-any
+  const regions: any[] = [];
+  let publishedAt: string | null = null;
+  let validUntil: string | null = null;
+  for (const [id, name] of Object.entries(AVALANCHE_REGIONS)) {
+    // deno-lint-ignore no-explicit-any
+    const b = j.bulletins.find((x: any) => (x.regions ?? []).some((r: any) => r.regionID === id));
+    if (!b) continue;
+    regions.push({
+      id, name,
+      // deno-lint-ignore no-explicit-any
+      ratings: (b.dangerRatings ?? []).map((r: any) => ({
+        level: String(r.mainValue ?? 'no_rating'),
+        lowerBound: r.elevation?.lowerBound != null ? String(r.elevation.lowerBound) : null,
+        upperBound: r.elevation?.upperBound != null ? String(r.elevation.upperBound) : null,
+      })),
+      // deno-lint-ignore no-explicit-any
+      problems: (b.avalancheProblems ?? []).map((p: any) => ({
+        type: String(p.problemType ?? ''),
+        aspects: Array.isArray(p.aspects) ? p.aspects : [],
+        lowerBound: p.elevation?.lowerBound != null ? String(p.elevation.lowerBound) : null,
+        upperBound: p.elevation?.upperBound != null ? String(p.elevation.upperBound) : null,
+      })),
+      tendency: b.tendency?.[0]?.tendencyType ?? null,
+    });
+    publishedAt ??= b.publicationTime ?? null;
+    validUntil ??= b.validTime?.endTime ?? null;
+  }
+  if (!regions.length) return null;
+  return { status: 'ok', date, publishedAt, validUntil, regions, sourceUrl: AVALANCHE_PAGE };
+}
+
+async function fetchAvalanche() {
+  let netErr = false;
+  for (const d of avalancheDates()) {
+    try {
+      const res = await fetch(avalancheUrl(d), { signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; WeatherDashboard/1.0)' } });
+      if (res.status === 404) continue;
+      if (!res.ok) { netErr = true; continue; }
+      const parsed = parseAvalanche(await res.text(), d);
+      if (parsed) return parsed;
+    } catch (e) {
+      console.error(`Avalanche bulletin ${d}:`, e);
+      netErr = true;
+    }
+  }
+  return { status: netErr ? 'unavailable' : 'notPublished', regions: [], sourceUrl: AVALANCHE_PAGE };
+}
+
 // ─── Collector con cache ───
 async function collect() {
   // XML stations sequentially (come nell'originale) per non stressare MeteoTrentino
@@ -970,7 +1046,7 @@ async function collect() {
   for (const station of XML_STATIONS) {
     xmlResults.push(await fetchXmlStation(station));
   }
-  const [htmlResults, wuResult, hydroResults, snowResults, alertResult, localForecasts, doline] = await Promise.all([
+  const [htmlResults, wuResult, hydroResults, snowResults, alertResult, localForecasts, doline, avalanche] = await Promise.all([
     Promise.all(HTML_STATIONS.map(fetchHtmlStation)),
     fetchWunderground(),
     Promise.all(HYDROMETERS.map(fetchHydrometer)),
@@ -978,6 +1054,7 @@ async function collect() {
     fetchAlert(),
     Promise.all(LOCAL_FORECASTS.map(fetchLocalForecast)),
     Promise.all(DOLINE_SITES.map(fetchDolina)),
+    fetchAvalanche(),
   ]);
   return {
     success: true,
@@ -988,6 +1065,7 @@ async function collect() {
     alert: alertResult,
     localForecasts,
     doline: { pageUrl: DOLINE_PAGE, sites: doline },
+    avalanche,
   };
 }
 

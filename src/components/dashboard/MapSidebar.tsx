@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { mockStations, mockHydrometers } from '@/data/mockStations';
 import { standaloneWebcams } from '@/data/mockWebcams';
+import { DOLINE_MAP_SITES } from '@/data/dolineSites';
 
 const MAPY_API_KEY = 'SUMTdyzTGlTJNZT1HcqtFViewMoHuB7iNzm1kMCfUsk';
 const WINDY_API_KEY = 'ogEMc7vYebttuafxuLL4HtSyh5Ho2pvl';
@@ -117,6 +118,25 @@ export function MapSidebar({ expanded, onToggleExpand, onSelectStation }: MapSid
       `);
 
       L.marker([hydro.lat, hydro.lng], { icon }).addTo(map).bindPopup(popup);
+    });
+
+    // Siti freddi (doline): solo quelli con coordinate note
+    DOLINE_MAP_SITES.forEach((site) => {
+      if (site.lat == null || site.lng == null) return;
+      const icon = L.divIcon({
+        className: 'custom-marker',
+        html: `<div class="webcam-pin"><span class="text-sm">❄️</span></div>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 18],
+      });
+      const popup = L.popup({ className: 'station-popup', maxWidth: 220 }).setContent(`
+        <div class="p-2 space-y-1.5">
+          <div class="font-bold text-sm">❄️ ${site.name}</div>
+          <div class="text-xs text-gray-500">${site.altitude} m · sito freddo (dolina)</div>
+          <a href="#doline" class="text-xs text-blue-600 hover:underline">Vedi i dati →</a>
+        </div>
+      `);
+      L.marker([site.lat, site.lng], { icon }).addTo(map).bindPopup(popup);
     });
 
     // Standalone webcam markers
