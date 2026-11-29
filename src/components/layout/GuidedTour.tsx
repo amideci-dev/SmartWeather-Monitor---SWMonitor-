@@ -55,7 +55,7 @@ const STEPS: Step[] = [
   },
   {
     emoji: '✅', title: 'Fatto!', view: 'situazione',
-    text: 'Puoi rivedere questa guida in qualsiasi momento dal pulsante «?» in alto. Buona montagna.',
+    text: 'Puoi rivedere questa guida in qualsiasi momento dal link «Tutorial» in fondo alla pagina. Buona montagna.',
   },
 ];
 

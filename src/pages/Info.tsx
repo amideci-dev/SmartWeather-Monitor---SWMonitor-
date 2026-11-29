@@ -1,5 +1,9 @@
 import { InfoPageLayout, Section, ExternalLink } from '@/components/layout/InfoPageLayout';
 import { AlertSeverity, WIND_THRESHOLDS } from '@/lib/windAlerts';
+import { RAIN_3H, RAIN_DAY, RAIN_INTENSITY, SNOW_FRESH } from '@/lib/extremeEvents';
+import { DEFAULT_THRESHOLDS } from '@/lib/snowmaking';
+
+const m = (n: number) => String(n).replace('-', '−').replace('.', ',');
 
 const SEVERITY_LABEL: Record<AlertSeverity, { name: string; dot: string }> = {
   warning: { name: 'Attenzione (giallo)', dot: 'bg-yellow-500' },
@@ -10,7 +14,7 @@ const SEVERITY_LABEL: Record<AlertSeverity, { name: string; dot: string }> = {
 const Info = () => (
   <InfoPageLayout
     title="Info"
-    subtitle="Come funzionano gli avvisi, da dove arrivano le allerte meteo e cosa significano."
+    subtitle="Come funzionano gli avvisi, gli eventi estremi e l'innevamento, e da dove arrivano le allerte meteo."
   >
     <Section title="Due tipi di avviso">
       <p>
@@ -121,6 +125,66 @@ const Info = () => (
       <p>
         Servono almeno cinque misure, altrimenti l'avviso non viene calcolato. I torrenti di montagna con livelli
         molto bassi possono dare percentuali alte anche per piccole variazioni: guarda sempre anche il valore in metri.
+      </p>
+    </Section>
+
+    <Section title="Profilo Protezione civile: eventi estremi">
+      <p>
+        Scegliendo il profilo <strong>Protezione civile</strong> compare in cima la scheda «Eventi estremi», pensata per
+        precipitazioni intense (pioggia e neve) e vento. Riunisce in un colpo d'occhio:
+      </p>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>l'<strong>allerta ufficiale</strong> in corso e il numero di avvisi calcolati dal sito;</li>
+        <li>la <strong>previsione delle prossime 24 ore</strong> per San Martino e Passo Rolle: precipitazione totale e massima oraria, neve e raffica più forte, con l'ora in cui sono previste;</li>
+        <li>la <strong>pioggia misurata</strong> dalle stazioni (intensità, ultime 3 ore, totale di oggi), le prime cinque;</li>
+        <li>la <strong>neve fresca</strong> dei campi neve negli ultimi rilievi;</li>
+        <li>le stazioni con le <strong>raffiche più forti</strong> di oggi. Toccando una stazione si apre il suo dettaglio.</li>
+      </ul>
+      <p>
+        I livelli usano gli stessi colori degli avvisi (giallo, arancione, rosso) con queste soglie. Sono <strong>indicative e
+        scelte da questo sito</strong>: non coincidono con le soglie ufficiali di allerta, che dipendono da zona e bacino.
+      </p>
+      <div className="overflow-hidden rounded-md border">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-muted/60 text-muted-foreground">
+            <tr><th className="px-3 py-2 font-semibold">Grandezza</th><th className="px-3 py-2 font-semibold">Attenzione</th><th className="px-3 py-2 font-semibold">Alta</th><th className="px-3 py-2 font-semibold">Critica</th></tr>
+          </thead>
+          <tbody className="divide-y font-mono">
+            <tr><td className="px-3 py-2 font-sans font-medium">Intensità della pioggia</td><td className="px-3 py-2">{RAIN_INTENSITY.warning} mm/h</td><td className="px-3 py-2">{RAIN_INTENSITY.high} mm/h</td><td className="px-3 py-2">{RAIN_INTENSITY.critical} mm/h</td></tr>
+            <tr><td className="px-3 py-2 font-sans font-medium">Pioggia in 3 ore</td><td className="px-3 py-2">{RAIN_3H.warning} mm</td><td className="px-3 py-2">{RAIN_3H.high} mm</td><td className="px-3 py-2">{RAIN_3H.critical} mm</td></tr>
+            <tr><td className="px-3 py-2 font-sans font-medium">Pioggia in 24 ore</td><td className="px-3 py-2">{RAIN_DAY.warning} mm</td><td className="px-3 py-2">{RAIN_DAY.high} mm</td><td className="px-3 py-2">{RAIN_DAY.critical} mm</td></tr>
+            <tr><td className="px-3 py-2 font-sans font-medium">Neve fresca in 24 ore</td><td className="px-3 py-2">{SNOW_FRESH.warning} cm</td><td className="px-3 py-2">{SNOW_FRESH.high} cm</td><td className="px-3 py-2">{SNOW_FRESH.critical} cm</td></tr>
+            <tr><td className="px-3 py-2 font-sans font-medium">Vento e raffiche</td><td className="px-3 py-2" colSpan={3}>stesse fasce della tabella del vento sopra</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        La pioggia in montagna d'inverno può essere sottostimata dai pluviometri (neve, gelo). La previsione è un
+        modello (Open-Meteo): indica l'ordine di grandezza e l'orario probabile, non una misura.
+      </p>
+    </Section>
+
+    <Section title="Innevamento: come leggere i dati">
+      <p>
+        La scheda <strong>Innevamento programmato</strong> (profilo Piste) usa il <strong>bulbo umido</strong>, non la sola
+        temperatura. È la temperatura che combina aria e umidità: più l'aria è secca, più si può produrre neve anche vicino
+        o sopra lo zero; più è umida, più deve fare freddo. Alcune cose utili:
+      </p>
+      <ul className="list-disc space-y-1.5 pl-5">
+        <li>
+          <strong>Soglie usate</strong>: ottimo fino a {m(DEFAULT_THRESHOLDS.optimal)} °C, buono fino a {m(DEFAULT_THRESHOLDS.good)} °C, al limite
+          fino a {m(DEFAULT_THRESHOLDS.limit)} °C, oltre non si produce. Il limite di {m(DEFAULT_THRESHOLDS.limit)} °C è quello da cui partono i
+          generatori TechnoAlpin e coincide con quanto indicato da MeteoSvizzera. Si possono cambiare dal pulsante «Soglie», e restano salvate sul tuo dispositivo.
+        </li>
+        <li><strong>Valore calcolato o misurato</strong>: se la stazione non lo fornisce, il bulbo umido si calcola da temperatura, umidità e pressione (o quota). Il calcolo è in linea coi valori di riferimento entro circa 0,3 °C.</li>
+        <li><strong>Finestre a 72 ore</strong>: la previsione di Open-Meteo viene trasformata in bulbo umido ora per ora alla quota di ogni stazione e mostra i periodi continui in cui si può produrre. L'incertezza cresce con le ore: conta sempre quello che misurano le stazioni adesso.</li>
+        <li><strong>Esempio</strong>: −4 °C con umidità 85% equivale a circa −4,8 °C di bulbo umido; +3 °C con umidità 20% a circa −2,4 °C. Per questo i cannoni possono lavorare anche con l'aria sopra lo zero.</li>
+        <li><strong>Resa</strong>: da 1 m³ d'acqua si ottengono circa 2,4 m³ di neve; per 50 cm servono poco più di 200 litri per m². L'acqua dovrebbe essere di poco sopra lo zero.</li>
+        <li><strong>Autunni miti</strong>: con masse d'aria umide e fronti caldi il bulbo umido resta alto anche in quota, e la produzione si ferma anche se l'aria sembra abbastanza fredda.</li>
+      </ul>
+      <p className="text-xs text-muted-foreground">
+        Sono valori generali: ogni impianto ha i suoi limiti. Le domande frequenti nella scheda spiegano i termini; le fonti
+        di riferimento sono elencate in About.
       </p>
     </Section>
 

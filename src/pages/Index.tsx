@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
-import { ClipboardList, HelpCircle, Radio, Waves, Mountain, LayoutGrid, Snowflake, Camera, RefreshCw, X, Activity, CloudSun } from 'lucide-react';
+import { ClipboardList, Radio, Waves, Mountain, LayoutGrid, Snowflake, Camera, RefreshCw, X, Activity, CloudSun } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
@@ -41,6 +41,7 @@ import { DolineSection } from '@/components/dashboard/DolineSection';
 import { LightningMap } from '@/components/dashboard/LightningMap';
 import { AvalancheCard } from '@/components/dashboard/AvalancheCard';
 import { GuidedTour, tourSeen } from '@/components/layout/GuidedTour';
+import { ExtremeEventsCard } from '@/components/dashboard/ExtremeEventsCard';
 import { BriefingView } from '@/components/dashboard/BriefingView';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { usePreferences, isDark } from '@/lib/preferences';
@@ -49,6 +50,7 @@ import { DEFAULT_SECTION_ORDER, getProfile, SectionId } from '@/lib/profiles';
 type DashboardView = 'situazione' | 'previsioni' | 'briefing';
 
 const SECTION_NAV_ITEMS: { id: SectionId | 'valanghe'; label: string; icon: string }[] = [
+  { id: 'eventi', label: 'Eventi estremi', icon: '🚨' },
   { id: 'innevamento', label: 'Innevamento', icon: '🎿' },
   { id: 'riepilogo', label: 'Stazioni', icon: '📊' },
   { id: 'webcams', label: 'Webcams', icon: '📷' },
@@ -104,9 +106,11 @@ const Index = () => {
   const liveDataEarly = liveData;
   const sectionOrder: SectionId[] = useProfileLayout
     ? profile.sections
-    : profile.sections.includes('innevamento')
-      ? ['innevamento', ...DEFAULT_SECTION_ORDER]
-      : DEFAULT_SECTION_ORDER;
+    : [
+        ...(profile.sections.includes('eventi') ? (['eventi'] as SectionId[]) : []),
+        ...(profile.sections.includes('innevamento') ? (['innevamento'] as SectionId[]) : []),
+        ...DEFAULT_SECTION_ORDER,
+      ];
   const sec = (id: SectionId) => {
     const idx = sectionOrder.indexOf(id);
     return { hidden: idx === -1, order: (idx === -1 ? 99 : idx) * 10 };
@@ -214,9 +218,6 @@ const Index = () => {
               <AlertBadge alert={liveData?.alert} loading={isLiveLoading} />
               <AlertsBell alerts={allAlerts} onSelectStation={handleSelectStation} />
             </span>
-            <button onClick={() => setTourOpen(true)} className="p-1.5 rounded-lg hover:bg-muted transition-colors" title="Guida all'uso" aria-label="Guida all'uso">
-              <HelpCircle className="h-4 w-4 text-muted-foreground" />
-            </button>
             <button
               onClick={() => {
                 queryClient.invalidateQueries({ queryKey: ['live-weather-data'] });
@@ -389,6 +390,20 @@ const Index = () => {
               </section>
             )}
 
+            {/* ─── Eventi estremi (profilo Protezione civile) ─── */}
+            {!sec('eventi').hidden && (
+              <section id="eventi" style={{ order: sec('eventi').order }}>
+                <ExtremeEventsCard
+                  stations={stations}
+                  snowStations={snowStations}
+                  alert={liveData?.alert}
+                  alerts={allAlerts}
+                  liveOk={!!liveData}
+                  onSelectStation={handleSelectStation}
+                />
+              </section>
+            )}
+
             {/* ─── Innevamento programmato (profilo Piste) ─── */}
             {!sec('innevamento').hidden && (
               <section id="innevamento" data-tour="innevamento" style={{ order: sec('innevamento').order }}>
@@ -514,7 +529,7 @@ const Index = () => {
         </div>
       </div>
 
-      <SiteFooter />
+      <SiteFooter onTutorial={() => setTourOpen(true)} />
       <div className="h-14 shrink-0 md:hidden" aria-hidden />
 
       <InstallPrompt />

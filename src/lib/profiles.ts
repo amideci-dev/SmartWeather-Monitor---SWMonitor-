@@ -1,5 +1,5 @@
 export type ProfileId = 'nessuno' | 'piste' | 'protezione-civile' | 'escursionista' | 'generale';
-export type SectionId = 'riepilogo' | 'innevamento' | 'idrometri' | 'neve' | 'webcams';
+export type SectionId = 'riepilogo' | 'innevamento' | 'idrometri' | 'neve' | 'webcams' | 'eventi';
 
 export interface Profile {
   id: ProfileId;
@@ -32,9 +32,9 @@ export const PROFILES: Profile[] = [
   {
     id: 'protezione-civile',
     label: 'Protezione civile',
-    description: 'Allerta, vento, pioggia e idrometri',
+    description: 'Eventi estremi: pioggia, neve, vento e idrometri',
     stations: [],
-    sections: ['idrometri', 'riepilogo', 'neve', 'webcams'],
+    sections: ['eventi', 'idrometri', 'riepilogo', 'neve', 'webcams'],
   },
   {
     id: 'escursionista',
