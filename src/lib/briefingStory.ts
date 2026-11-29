@@ -18,10 +18,20 @@ function wrap(c: CanvasRenderingContext2D, text: string, x: number, y: number, m
   return yy;
 }
 
+function loadLogo(): Promise<HTMLImageElement | null> {
+  return new Promise((res) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => res(null);
+    img.src = '/logo-mark.svg';
+  });
+}
+
 /** Disegna il briefing in formato storia 1080×1920 e restituisce un PNG. */
 export async function renderStory(b: Briefing): Promise<Blob> {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d')!;
+  const logo = await loadLogo();
   const font = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   const emoji = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji"';
 
@@ -42,6 +52,8 @@ export async function renderStory(b: Briefing): Promise<Blob> {
   c.fillStyle = '#fff'; c.font = `800 72px ${font}`; y += 90; c.fillText('San Martino', pad, y);
   c.fillStyle = 'rgba(255,255,255,0.75)'; c.font = `500 34px ${font}`; y += 56;
   c.fillText(`${dateStr.charAt(0).toUpperCase()}${dateStr.slice(1)} · ore ${timeStr}`, pad, y);
+
+  if (logo) c.drawImage(logo, W - pad - 170, 70, 170, 170);
 
   // blocco principale
   y += 50;
@@ -97,10 +109,12 @@ export async function renderStory(b: Briefing): Promise<Blob> {
 
   c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = `500 26px ${font}`;
   c.fillText('Dati stazioni: Meteotrentino, Primiero Meteo, MeteoTriveneto · Previsione: Open-Meteo', pad, H - 150);
+  const lx = logo ? pad + 96 : pad;
+  if (logo) c.drawImage(logo, pad, H - 140, 84, 84);
   c.fillStyle = '#fff'; c.font = `800 40px ${font}`;
-  c.fillText('SWMonitor', pad, H - 90);
+  c.fillText('SWMonitor', lx, H - 90);
   c.fillStyle = '#7fc4ff'; c.font = `500 30px ${font}`;
-  c.fillText('swmonitor.site.je', pad + 230, H - 90);
+  c.fillText('swmonitor.site.je', lx + 230, H - 90);
 
   return new Promise((res, rej) => cv.toBlob((bl) => (bl ? res(bl) : rej(new Error('Immagine non generata'))), 'image/png'));
 }
