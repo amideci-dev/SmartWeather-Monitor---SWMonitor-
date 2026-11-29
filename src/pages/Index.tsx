@@ -411,8 +411,8 @@ const Index = () => {
                 ))}
               </div>
             </section>
-            {/* Doline: sottosezione in fondo, sempre dopo le altre */}
-            <div style={{ order: 500 }}>
+            {/* Doline: sottosezione subito dopo le stazioni (e il loro dettaglio) */}
+            <div style={{ order: sec('riepilogo').hidden ? 450 : sec('riepilogo').order + 2 }}>
               <DolineSection doline={liveData?.doline} />
             </div>
           </div>

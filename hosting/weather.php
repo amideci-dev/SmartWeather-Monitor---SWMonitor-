@@ -62,7 +62,8 @@ function fetch_sequential(array $urls): array {
   $out = [];
   $t0 = microtime(true);
   foreach ($urls as $k => $u) {
-    if (microtime(true) - $t0 > 40) { $out[$k] = ['body' => '', 'code' => 0, 'err' => 'tempo massimo raccolta superato']; continue; }
+    if (microtime(true) - $t0 > 60) { $out[$k] = ['body' => '', 'code' => 0, 'err' => 'tempo massimo raccolta superato', 'ms' => 0]; continue; }
+    $t1 = microtime(true);
     $ch = curl_init($u);
     curl_setopt_array($ch, [
       CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 4,
@@ -70,7 +71,7 @@ function fetch_sequential(array $urls): array {
       CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; WeatherDashboard/1.0)',
     ]);
     $body = curl_exec($ch);
-    $out[$k] = ['body' => $body === false ? '' : (string)$body, 'code' => (int)curl_getinfo($ch, CURLINFO_HTTP_CODE), 'err' => curl_error($ch)];
+    $out[$k] = ['body' => $body === false ? '' : (string)$body, 'code' => (int)curl_getinfo($ch, CURLINFO_HTTP_CODE), 'err' => curl_error($ch), 'ms' => (int)round((microtime(true) - $t1) * 1000)];
     curl_close($ch);
   }
   return $out;
@@ -754,25 +755,30 @@ function parse_avalanche(string $json, string $date): ?array {
 }
 
 // ─── Raccolta ───
-function collect(): array {
-  @set_time_limit(90);
+/** URL da scaricare, in ordine di priorità: con curl_multi disattivato le ultime fonti possono saltare il tempo massimo. */
+function build_urls(): array {
   $urls = [];
   foreach (XML_STATIONS as $c) $urls['xml:' . $c['id']] = "https://dati.meteotrentino.it/service.asmx/ultimiDatiStazione?codice={$c['code']}";
   foreach (HTML_STATIONS as $c) {
     if ($c['id'] === 'rosetta') { $urls['wx'] = ROSETTA_BASE . '/wx.html'; $urls['wx4'] = ROSETTA_BASE . '/wx4.html'; }
     else $urls['html:' . $c['id']] = "https://www.primierometeo.it/{$c['slug']}/";
   }
+  if (WU_API_KEY !== '') $urls['wu'] = 'https://api.weather.com/v2/pws/observations/current?stationId=' . urlencode(WU_STATION_ID) . '&format=json&units=m&apiKey=' . urlencode(WU_API_KEY);
   foreach (HYDROMETERS as $c) $urls['hy:' . $c['id']] = "https://www.floods.it/api/v1/monitoring/{$c['sensorId']}.json";
   $season = snow_season();
   foreach (SNOW_STATIONS as $c) $urls['sn:' . $c['id']] = "https://dati.meteotrentino.it/service.asmx/rilieviNeveStagionaliUnaStazioneValangheJson?stagione=$season&camponeve={$c['campo']}";
   $urls['alert'] = ALERT_PAGE;
-  foreach (LOCAL_FORECASTS as $c) $urls['fc:' . $c['id']] = 'https://meteo.report/var/data/forecasts/' . $c['file'] . '.json';
   foreach (DOLINE_SITES as $c) $urls['dl:' . $c['id']] = 'https://doline.meteotriveneto.it/decentlabscript/' . $c['slug'] . '.php';
-  $avDates = avalanche_dates();
-  foreach ($avDates as $i => $d) $urls['av:' . $i] = avalanche_url($d);
-  foreach (RAIN_WIDGETS as $id => $u) $urls['rw:' . $id] = $u;
+  foreach (LOCAL_FORECASTS as $c) $urls['fc:' . $c['id']] = 'https://meteo.report/var/data/forecasts/' . $c['file'] . '.json';
   foreach (WIND_WIDGETS as $id => $u) $urls['wd:' . $id] = $u;
-  if (WU_API_KEY !== '') $urls['wu'] = 'https://api.weather.com/v2/pws/observations/current?stationId=' . urlencode(WU_STATION_ID) . '&format=json&units=m&apiKey=' . urlencode(WU_API_KEY);
+  foreach (RAIN_WIDGETS as $id => $u) $urls['rw:' . $id] = $u;
+  return $urls;
+}
+
+function collect(): array {
+  @set_time_limit(90);
+  $urls = build_urls();
+  $avDates = avalanche_dates();
 
   $r = fetch_all($urls);
   $safe = function (string $id, callable $fn) {
@@ -812,9 +818,8 @@ function collect(): array {
   }
 
   $avalanche = null; $avNetErr = false;
-  foreach ($avDates as $i => $d) {
-    $x = $r['av:' . $i] ?? null;
-    if (!$x) continue;
+  foreach ($avDates as $d) {
+    $x = fetch_all(['av' => avalanche_url($d)])['av'];
     if ($x['code'] === 200 && $x['body'] !== '') { $avalanche = parse_avalanche($x['body'], $d); if ($avalanche) break; }
     elseif ($x['code'] !== 404) $avNetErr = true;
   }
@@ -896,6 +901,13 @@ if (!defined('SWM_TEST')) {
         . ' | chiave WU ' . (WU_API_KEY !== '' && WU_API_KEY !== 'METTI_QUI_LA_CHIAVE' ? 'impostata' : 'NON impostata')
         . ' | cartella scrivibile ' . (is_writable(__DIR__) ? 'si' : 'NO') . "\n";
       if ($GLOBALS['swm_config_error']) echo 'ERRORE ' . $GLOBALS['swm_config_error'] . "\n";
+      if ($_GET['debug'] === 'fetch') {
+        // Diagnostica: esito e tempo di ogni fonte, nello stesso ordine della raccolta
+        $t0 = microtime(true);
+        $r = fetch_all(build_urls());
+        foreach ($r as $k => $x) echo str_pad($k, 18) . ' HTTP ' . str_pad((string)$x['code'], 4) . ' ' . str_pad(($x['ms'] ?? '?') . ' ms', 9) . ' ' . strlen($x['body']) . ' byte ' . ($x['err'] ? '| ' . $x['err'] : '') . "\n";
+        echo 'Totale ' . round(microtime(true) - $t0, 1) . " s\n";
+      }
       if ($_GET['debug'] === 'snow') {
         // Diagnostica campi neve: risposta grezza della fonte e risultato della lettura
         $season = snow_season();

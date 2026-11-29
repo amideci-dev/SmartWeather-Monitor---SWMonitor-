@@ -68,6 +68,7 @@ export function DolineSection({ doline }: { doline?: DolineData }) {
                   <div className="flex-shrink-0 text-right">
                     <p className="font-mono text-2xl font-bold leading-none">{ok ? fmtT(live!.temperature as number) : '—'}</p>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">{ok ? timeLabel(live) : 'non disponibile'}</p>
+                    {!ok && live?.error && <p className="mt-0.5 max-w-[9rem] truncate text-[10px] text-muted-foreground" title={live.error}>{live.error}</p>}
                   </div>
                 </div>
 
