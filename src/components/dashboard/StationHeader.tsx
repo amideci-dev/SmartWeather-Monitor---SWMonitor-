@@ -1,6 +1,7 @@
 import { MapPin, Mountain, Clock, CheckCircle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { WeatherStation } from '@/types/weather';
+import { STATION_SOURCES } from '@/lib/stationSources';
 
 interface StationHeaderProps {
   station: WeatherStation;
@@ -59,6 +60,16 @@ export function StationHeader({ station }: StationHeaderProps) {
           <p className="text-3xl font-bold font-mono">{station.weather.temperature.toFixed(1)}°C</p>
           <p className="text-xs text-muted-foreground">{station.weather.condition}</p>
         </div>
+        {STATION_SOURCES[station.id] && (
+          <p className="basis-full border-t pt-2 text-xs text-muted-foreground">
+            <span className="font-semibold">Fonte dei dati:</span> {STATION_SOURCES[station.id].provider}. {STATION_SOURCES[station.id].detail}{' '}
+            {STATION_SOURCES[station.id].url && (
+              <a href={STATION_SOURCES[station.id].url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">
+                Apri la fonte
+              </a>
+            )}
+          </p>
+        )}
       </CardContent>
     </Card>
   );
