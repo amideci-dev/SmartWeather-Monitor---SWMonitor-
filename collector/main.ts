@@ -938,18 +938,24 @@ function parseDolinaPage(html: string, cfg: { id: string; name: string; role: st
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<title[\s\S]*?<\/title>/gi, ' ')
     .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/g, ' ');
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&deg;/g, '°');
   const d = text.match(/Agg\.\s*(\d{2})\/(\d{2})\/(\d{4})\s+ore\s+(\d{2}):(\d{2})(?::(\d{2}))?/);
-  const t = text.match(/(-?\d+(?:[.,]\d+)?)\s*C\b/);
-  const h = text.match(/(\d{1,3})\s*%/);
-  if (!d || !t) throw new Error('Pagina doline: formato non riconosciuto');
-  const temp = Number(t[1].replace(',', '.'));
+  if (!d) throw new Error('Pagina doline: data non riconosciuta');
+  // I valori sono dopo la data. Il simbolo dei gradi può essere °, un carattere errato o mancare.
+  const rest = text.slice((d.index ?? 0) + d[0].length);
+  const temps = [...rest.matchAll(/(-?\d+(?:[.,]\d+)?)\s*[^\d\sA-Za-z]{0,3}\s*C\b/g)].map((m) => Number(m[1].replace(',', '.')));
+  if (!temps.length) throw new Error('Pagina doline: temperatura non riconosciuta');
+  const h = rest.match(/(\d{1,3})\s*%/);
   const hum = h ? Number(h[1]) : null;
+  const ext = temps.slice(1, 3); // minimo e massimo del giorno (l'ordine non conta)
   return {
     id: cfg.id, name: cfg.name, role: cfg.role,
     time: `${d[3]}-${d[2]}-${d[1]}T${d[4]}:${d[5]}:${d[6] ?? '00'}`, // ora locale (Europe/Rome)
-    temperature: Number.isFinite(temp) ? temp : null,
+    temperature: Number.isFinite(temps[0]) ? temps[0] : null,
     humidity: hum !== null && hum >= 0 && hum <= 100 ? hum : null,
+    tMin: ext.length === 2 ? Math.min(...ext) : null,
+    tMax: ext.length === 2 ? Math.max(...ext) : null,
     sourceUrl: `https://doline.meteotriveneto.it/decentlabscript/${cfg.slug}.php`,
   };
 }

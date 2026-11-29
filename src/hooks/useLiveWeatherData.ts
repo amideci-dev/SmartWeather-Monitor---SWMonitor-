@@ -12,6 +12,8 @@ export interface DolinaSite {
   time?: string; // ora locale naive "YYYY-MM-DDTHH:mm:ss"
   temperature?: number | null;
   humidity?: number | null;
+  tMin?: number | null;
+  tMax?: number | null;
   sourceUrl?: string;
 }
 

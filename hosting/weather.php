@@ -609,149 +609,28 @@ const DOLINE_SITES = [
 
 function parse_dolina_page(string $html, array $cfg): array {
   $html = preg_replace('~<style.*?</style>|<title.*?</title>~is', ' ', $html);
-  $text = str_replace('&nbsp;', ' ', strip_tags($html));
-  if (!preg_match('~Agg\.\s*(\d{2})/(\d{2})/(\d{4})\s+ore\s+(\d{2}):(\d{2})(?::(\d{2}))?~', $text, $d)
-      || !preg_match('~(-?\d+(?:[.,]\d+)?)\s*C\b~', $text, $t)) {
-    throw new RuntimeException('Pagina doline: formato non riconosciuto');
+  $text = str_replace(['&nbsp;', '&deg;'], [' ', '°'], preg_replace('~<[^>]*>~', ' ', (string)$html));
+  if (!preg_match('~Agg\.\s*(\d{2})/(\d{2})/(\d{4})\s+ore\s+(\d{2}):(\d{2})(?::(\d{2}))?~', $text, $d, PREG_OFFSET_CAPTURE)) {
+    throw new RuntimeException('Pagina doline: data non riconosciuta');
   }
-  $temp = (float)str_replace(',', '.', $t[1]);
-  $hum = preg_match('~(\d{1,3})\s*%~', $text, $h) ? (int)$h[1] : null;
+  // I valori sono dopo la data. Il simbolo dei gradi può arrivare come °, byte ISO-8859-1 o mancare.
+  $rest = substr($text, $d[0][1] + strlen($d[0][0]));
+  preg_match_all('~(-?\d+(?:[.,]\d+)?)\s*[^\d\sA-Za-z]{0,3}\s*C\b~', $rest, $t);
+  if (empty($t[1])) throw new RuntimeException('Pagina doline: temperatura non riconosciuta');
+  $num = fn(string $v) => (float)str_replace(',', '.', $v);
+  $temp = $num($t[1][0]);
+  $hum = preg_match('~(\d{1,3})\s*%~', $rest, $h) ? (int)$h[1] : null;
+  // dopo l'umidità compaiono due altri valori: minimo e massimo del giorno (l'ordine non conta)
+  $ext = array_map($num, array_slice($t[1], 1, 2));
   return [
     'id' => $cfg['id'], 'name' => $cfg['name'], 'role' => $cfg['role'],
-    'time' => sprintf('%s-%s-%sT%s:%s:%s', $d[3], $d[2], $d[1], $d[4], $d[5], $d[6] ?? '00'),
+    'time' => sprintf('%s-%s-%sT%s:%s:%s', $d[3][0], $d[2][0], $d[1][0], $d[4][0], $d[5][0], ($d[6][0] ?? '') !== '' ? $d[6][0] : '00'),
     'temperature' => $temp,
     'humidity' => ($hum !== null && $hum <= 100) ? $hum : null,
+    'tMin' => count($ext) === 2 ? min($ext) : null,
+    'tMax' => count($ext) === 2 ? max($ext) : null,
     'sourceUrl' => 'https://doline.meteotriveneto.it/decentlabscript/' . $cfg['slug'] . '.php',
   ];
-}
-
-// ─── Widget vento PrimieroMeteo (9meteo_vento.php, più aggiornato della pagina principale) ───
-const WIND_WIDGETS = [
-  'colbricon' => 'https://www.primierometeo.it/colbricon/9meteo_vento.php',
-  'passorolle' => 'https://www.primierometeo.it/passorolle/9meteo_vento.php',
-  'paradiso' => 'https://www.primierometeo.it/paradiso/9meteo_vento_.php',
-  'puntaces' => 'https://www.primierometeo.it/puntaces/9meteo_vento.php',
-];
-
-function parse_wind_widget(string $html): ?array {
-  $html = preg_replace('~<style.*?</style>~is', ' ', $html);
-  $t = trim(preg_replace('~\s+~u', ' ', str_replace('&nbsp;', ' ', preg_replace('~<[^>]*>~', ' ', $html))));
-  if (!preg_match('~([\d.]+)\s+direzione\s+([A-Z]{1,3})\s+(.+?)\s*-\s*Beaufort:\s*(\d+)~u', $t, $w)) return null;
-  $d = firstMatch('~Agg\.\s*(\d{2}/\d{2}/\d{4})\s+ore\s+(\d{1,2}:\d{2})~u', $t);
-  $n = fn(string $re) => ($m = firstMatch($re, $t)) ? (float)$m[1] : null;
-  $today = firstMatch('~oggi\s+([\d.]+)\s*km/?h\s*\((\d{1,2}:\d{2})\)~iu', $t);
-  return [
-    'time' => $d ? $d[1] . ' ore ' . $d[2] : null,
-    'speed' => (float)$w[1], 'compass' => $w[2], 'bfDesc' => trim($w[3]), 'bf' => (int)$w[4],
-    'avg10' => $n('~10 min\s+([\d.]+)\s*km/?h~iu'), 'avg30' => $n('~30 min\s+([\d.]+)\s*km/?h~iu'), 'avg60' => $n('~60 min\s+([\d.]+)\s*km/?h~iu'),
-    'gustLast' => $n('~ultim.{1,3}ora\s+([\d.]+)\s*km/?h~iu'),
-    'gustToday' => $today ? (float)$today[1] : null, 'gustTodayTime' => $today ? $today[2] : null,
-  ];
-}
-
-function apply_wind_widget(array $st, ?array $w): array {
-  if (!$w || empty($st['wind'])) return $st;
-  $wd = &$st['wind'];
-  $wd['speed'] = $w['speed'];
-  $wd['direction'] = $w['compass']; $wd['directionDegrees'] = COMPASS_DEG[$w['compass']] ?? $wd['directionDegrees'];
-  $wd['beaufort'] = $w['bf']; $wd['beaufortDescription'] = $w['bfDesc'];
-  foreach (['avg10' => 'min10', 'avg30' => 'min30', 'avg60' => 'min60'] as $from => $to) if ($w[$from] !== null) $wd['averages'][$to] = $w[$from];
-  if ($w['gustLast'] !== null) $wd['gusts']['lastHour'] = $w['gustLast'];
-  if ($w['gustToday'] !== null) { $wd['gusts']['today'] = $w['gustToday']; $wd['gusts']['todayTime'] = $w['gustTodayTime']; }
-  $wd['updatedAt'] = $w['time'];
-  return $st;
-}
-
-// ─── Widget pioggia PrimieroMeteo (9meteo_pioggia.php): usato solo se la data è recente ───
-const RAIN_WIDGETS = [
-  'colbricon' => 'https://www.primierometeo.it/colbricon/9meteo_pioggia.php',
-  'colverde' => 'https://www.primierometeo.it/colverde/9meteo_pioggia.php',
-  'passorolle' => 'https://www.primierometeo.it/passorolle/9meteo_pioggia.php',
-];
-
-function parse_rain_widget(string $html): ?array {
-  $t = trim(preg_replace('~\s+~u', ' ', str_replace('&nbsp;', ' ', preg_replace('~<[^>]*>~', ' ', preg_replace('~<style.*?</style>~is', ' ', $html)))));
-  $d = firstMatch('~Agg\.\s*(\d{2})/(\d{2})/(\d{4})\s+ore\s+(\d{1,2}):(\d{2})~u', $t);
-  if (!$d) return null;
-  $when = DateTime::createFromFormat('d/m/Y H:i', "$d[1]/$d[2]/$d[3] $d[4]:$d[5]", new DateTimeZone('Europe/Rome'));
-  if (!$when || (time() - $when->getTimestamp()) > 12 * 3600) return null; // pluviometro fermo
-  $n = fn(string $re) => ($m = firstMatch($re, $t)) ? (float)$m[1] : null;
-  $today = $n('~ore\s+\d{1,2}:\d{2}\s+([\d.]+)\s*mm~u');
-  if ($today === null) return null;
-  return [
-    'updatedAt' => "$d[1]/$d[2]/$d[3] ore $d[4]:$d[5]",
-    'today' => $today,
-    'rate' => $n('~Instantanea\s+([\d.]+)\s*mm\s*/\s*hr~iu'),
-    'rateMax' => $n('~Max\s+Istantanea\s+([\d.]+)\s*mm~iu'),
-    'h1' => $n('~1 ora\s+([\d.]+)\s*mm~u'), 'h3' => $n('~3 ore\s+([\d.]+)\s*mm~u'), 'h6' => $n('~6 ore\s+([\d.]+)\s*mm~u'),
-    'yesterday' => $n('~ieri\s+([\d.]+)\s*mm~u'), 'month' => $n('~mese\s+([\d.]+)\s*mm~u'),
-  ];
-}
-
-function apply_rain_widget(array $st, ?array $r): array {
-  if (!$r || empty($st['weather'])) return $st;
-  $w = &$st['weather'];
-  $w['dailyExtremes']['dailyRain'] = $r['today'];
-  if ($r['rate'] !== null) $w['rainIntensity'] = $r['rate'];
-  if ($r['rateMax'] !== null) $w['dailyExtremes']['maxRainIntensity'] = $r['rateMax'];
-  $w['rainAccum'] = ['updatedAt' => $r['updatedAt'], 'h1' => $r['h1'], 'h3' => $r['h3'], 'h6' => $r['h6'], 'yesterday' => $r['yesterday'], 'month' => $r['month']];
-  return $st;
-}
-
-// ─── Bollettino valanghe Euregio (AINEVA Trentino, file EAWS JSON) ───
-const AVALANCHE_PAGE = 'https://valanghe.report/';
-const AVALANCHE_REGIONS = [
-  'IT-32-TN-13' => 'Primiero - Pale di San Martino',
-  'IT-32-TN-07' => 'Lagorai settentrionale',
-  'IT-32-TN-08' => 'Lagorai meridionale',
-];
-
-/** Date candidate (Europe/Rome): il bollettino della sera vale per il giorno dopo. */
-function avalanche_dates(): array {
-  $tz = new DateTimeZone('Europe/Rome');
-  $now = new DateTime('now', $tz);
-  $d = [];
-  if ((int)$now->format('H') >= 17) $d[] = (clone $now)->modify('+1 day')->format('Y-m-d');
-  $d[] = $now->format('Y-m-d');
-  $d[] = (clone $now)->modify('-1 day')->format('Y-m-d');
-  return array_values(array_unique($d));
-}
-
-function avalanche_url(string $date): string {
-  return "https://static.avalanche.report/eaws_bulletins/$date/$date-IT-32-TN.json";
-}
-
-function parse_avalanche(string $json, string $date): ?array {
-  $j = json_decode($json, true);
-  if (!is_array($j) || empty($j['bulletins']) || !is_array($j['bulletins'])) return null;
-  $regions = [];
-  $published = null; $until = null;
-  foreach (AVALANCHE_REGIONS as $id => $name) {
-    foreach ($j['bulletins'] as $b) {
-      $ids = array_map(fn($r) => $r['regionID'] ?? '', $b['regions'] ?? []);
-      if (!in_array($id, $ids, true)) continue;
-      $ratings = [];
-      foreach ($b['dangerRatings'] ?? [] as $r) {
-        $ratings[] = ['level' => (string)($r['mainValue'] ?? 'no_rating'),
-                      'lowerBound' => isset($r['elevation']['lowerBound']) ? (string)$r['elevation']['lowerBound'] : null,
-                      'upperBound' => isset($r['elevation']['upperBound']) ? (string)$r['elevation']['upperBound'] : null];
-      }
-      $problems = [];
-      foreach ($b['avalancheProblems'] ?? [] as $p) {
-        $problems[] = ['type' => (string)($p['problemType'] ?? ''), 'aspects' => array_values($p['aspects'] ?? []),
-                       'lowerBound' => isset($p['elevation']['lowerBound']) ? (string)$p['elevation']['lowerBound'] : null,
-                       'upperBound' => isset($p['elevation']['upperBound']) ? (string)$p['elevation']['upperBound'] : null];
-      }
-      $regions[] = ['id' => $id, 'name' => $name, 'ratings' => $ratings, 'problems' => $problems,
-                    'tendency' => $b['tendency'][0]['tendencyType'] ?? null];
-      $published = $published ?? ($b['publicationTime'] ?? null);
-      $until = $until ?? ($b['validTime']['endTime'] ?? null);
-      break;
-    }
-  }
-  if (!$regions) return null;
-  return ['status' => 'ok', 'date' => $date, 'publishedAt' => $published, 'validUntil' => $until,
-          'regions' => $regions, 'sourceUrl' => AVALANCHE_PAGE];
 }
 
 // ─── Raccolta ───

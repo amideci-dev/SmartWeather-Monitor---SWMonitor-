@@ -82,6 +82,13 @@ export function DolineSection({ doline }: { doline?: DolineData }) {
                   </div>
                 </div>
 
+                {ok && typeof live!.tMin === 'number' && typeof live!.tMax === 'number' && (
+                  <div className="flex items-center justify-between border-t pt-2 text-[11px] text-muted-foreground">
+                    <span>Min <span className="font-mono font-medium text-info">{fmtT(live!.tMin)}</span></span>
+                    <span>Max <span className="font-mono font-medium text-destructive">{fmtT(live!.tMax)}</span></span>
+                  </div>
+                )}
+
                 <Button variant="outline" size="sm" className="w-full text-xs" onClick={() => setOpenId(site.id)}>
                   Vedi dettaglio dati
                   <ArrowRight className="ml-1 h-3 w-3" />
@@ -114,6 +121,18 @@ export function DolineSection({ doline }: { doline?: DolineData }) {
                     <p className="mb-1 text-xs font-medium text-muted-foreground">Umidità</p>
                     <p className="font-mono text-3xl font-bold">{typeof openLive!.humidity === 'number' ? `${openLive!.humidity}%` : '—'}</p>
                   </div>
+                  {typeof openLive!.tMin === 'number' && typeof openLive!.tMax === 'number' && (
+                    <>
+                      <div className="rounded-lg bg-muted/50 p-3 text-center">
+                        <p className="mb-1 text-xs font-medium text-muted-foreground">Minima del giorno</p>
+                        <p className="font-mono text-xl font-bold text-info">{fmtT(openLive!.tMin)}</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/50 p-3 text-center">
+                        <p className="mb-1 text-xs font-medium text-muted-foreground">Massima del giorno</p>
+                        <p className="font-mono text-xl font-bold text-destructive">{fmtT(openLive!.tMax)}</p>
+                      </div>
+                    </>
+                  )}
                   <p className="col-span-2 text-xs text-muted-foreground">Ultimo dato: {timeLabel(openLive)}</p>
                 </div>
               ) : (
