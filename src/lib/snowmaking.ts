@@ -8,11 +8,14 @@ export interface SnowmakingThresholds {
   limit: number; // sotto: al limite; sopra: non si produce
 }
 
-/** Soglie di partenza: ottimo ≤ −5, buono fino a −3, al limite fino a −2, sopra non si produce (indicazioni MeteoSki/AINEVA). */
-export const DEFAULT_THRESHOLDS: SnowmakingThresholds = { optimal: -5, good: -3, limit: -2 };
+/** Soglie di partenza: ottimo ≤ −5, buono fino a −3, al limite fino a −2,5 (avvio dei generatori TechnoAlpin), sopra non si produce. */
+export const DEFAULT_THRESHOLDS: SnowmakingThresholds = { optimal: -5, good: -3, limit: -2.5 };
 
-/** Valori provvisori usati in precedenza: se un dispositivo li ha salvati senza modificarli, passa ai nuovi. */
-export const OLD_DEFAULT_THRESHOLDS: SnowmakingThresholds = { optimal: -7, good: -4, limit: -2 };
+/** Valori predefiniti usati in precedenza: se un dispositivo li ha salvati senza modificarli, passa ai nuovi. */
+export const OLD_DEFAULT_THRESHOLDS: SnowmakingThresholds[] = [
+  { optimal: -7, good: -4, limit: -2 },
+  { optimal: -5, good: -3, limit: -2 },
+];
 
 export type SnowmakingLevel = 'optimal' | 'good' | 'limit' | 'no';
 

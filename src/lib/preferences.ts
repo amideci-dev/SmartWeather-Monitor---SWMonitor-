@@ -14,7 +14,7 @@ const KEY = 'swm-preferences-v1';
 const DEFAULTS: Preferences = { profile: 'nessuno', theme: 'chiaro', thresholds: DEFAULT_THRESHOLDS };
 
 function isOldDefault(t: Partial<SnowmakingThresholds> | undefined): boolean {
-  return !!t && t.optimal === OLD_DEFAULT_THRESHOLDS.optimal && t.good === OLD_DEFAULT_THRESHOLDS.good && t.limit === OLD_DEFAULT_THRESHOLDS.limit;
+  return !!t && OLD_DEFAULT_THRESHOLDS.some((o) => t.optimal === o.optimal && t.good === o.good && t.limit === o.limit);
 }
 
 function read(): Preferences {
