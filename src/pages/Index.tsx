@@ -1,4 +1,3 @@
-import { InstallButton } from '@/components/dashboard/InstallButton';
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { Radio, Waves, Mountain, LayoutGrid, Snowflake, Camera, RefreshCw, X, Activity, CloudSun } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -36,6 +35,7 @@ import { SiteFooter } from '@/components/layout/SiteFooter';
 import { ProfileMenu } from '@/components/layout/ProfileMenu';
 import { ProfileSettings } from '@/components/layout/ProfileSettings';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
+import { InstallPrompt } from '@/components/layout/InstallPrompt';
 import { SnowmakingCard } from '@/components/dashboard/SnowmakingCard';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { usePreferences, isDark } from '@/lib/preferences';
@@ -53,9 +53,9 @@ const SECTION_NAV_ITEMS: { id: SectionId; label: string; icon: string }[] = [
 
 const FORECAST_NAV_ITEMS = [
   { id: 'sintesi', label: 'Sintesi giornaliera', icon: '🗓️' },
-  { id: 'ensemble', label: 'Previsioni ensemble', icon: '📈' },
-  { id: 'neve-fresca', label: 'Accumulo neve fresca', icon: '❄️' },
   { id: 'ufficiale', label: 'Previsione ufficiale', icon: '🏔️' },
+  { id: 'neve-fresca', label: 'Accumulo neve fresca', icon: '❄️' },
+  { id: 'ensemble', label: 'Modelli ensemble', icon: '📈' },
 ];
 
 const Index = () => {
@@ -160,12 +160,32 @@ const Index = () => {
         <div className="flex h-14 items-center gap-3 px-4">
           <img src="/logo-mark.svg" alt="SWMonitor" className="h-9 w-9" />
           <h1 className="text-lg font-extrabold tracking-tight">
-            <span className="sm:hidden"><span className="text-primary">SW</span>Monitor</span>
-            <span className="hidden sm:inline"><span className="text-primary">S</span>mart <span className="text-primary">W</span>eather <span className="text-primary">M</span>onitor</span>
+            <span className="xl:hidden"><span className="text-primary">SW</span>Monitor</span>
+            <span className="hidden xl:inline"><span className="text-primary">S</span>mart <span className="text-primary">W</span>eather <span className="text-primary">M</span>onitor</span>
           </h1>
 
+          {/* Viste principali (desktop): su telefono c'è la barra in basso */}
+          <Tabs
+            className="ml-2 hidden md:block"
+            value={activeView}
+            onValueChange={(value) => {
+              setActiveView(value as DashboardView);
+              setMobileMapOpen(false);
+            }}
+          >
+            <TabsList className="h-9">
+              <TabsTrigger value="situazione" className="gap-1.5 px-3 text-xs">
+                <Activity className="h-3.5 w-3.5" />
+                Situazione
+              </TabsTrigger>
+              <TabsTrigger value="previsioni" className="gap-1.5 px-3 text-xs">
+                <CloudSun className="h-3.5 w-3.5" />
+                Previsioni
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <InstallButton />
             <ProfileMenu />
             <AlertBadge alert={liveData?.alert} loading={isLiveLoading} />
             <AlertsBell alerts={allAlerts} onSelectStation={handleSelectStation} />
@@ -187,28 +207,6 @@ const Index = () => {
         </div>
 
       </header>
-
-      {/* Primary dashboard views */}
-      <div className="hidden shrink-0 border-b bg-card px-4 py-2 md:block">
-        <Tabs
-          value={activeView}
-          onValueChange={(value) => {
-            setActiveView(value as DashboardView);
-            setMobileMapOpen(false);
-          }}
-        >
-          <TabsList className="mx-auto grid h-11 w-full max-w-md grid-cols-2">
-            <TabsTrigger value="situazione" className="gap-2">
-              <Activity className="h-4 w-4" />
-              Situazione
-            </TabsTrigger>
-            <TabsTrigger value="previsioni" className="gap-2">
-              <CloudSun className="h-4 w-4" />
-              Previsioni
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
 
       {/* Section navigation — Situazione e Previsioni */}
       <div className="shrink-0 border-b bg-card/60">
@@ -414,54 +412,6 @@ const Index = () => {
           />
         </aside>
 
-        {/* Map — mobile fullscreen overlay ABOVE header */}
-        <div
-          className={`fixed inset-0 z-[300] md:hidden flex flex-col transition-opacity duration-300 ${mobileMapOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
-        >
-          <div className="flex items-center justify-between bg-card border-b px-3 py-2 shrink-0">
-            <button
-              onClick={() => setMobileMapOpen(false)}
-              className="p-1.5 rounded-lg hover:bg-muted transition-colors"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <div className="flex items-center gap-1 bg-muted/50 rounded-lg p-0.5">
-              <button
-                onClick={() => setMobileMapTab('mappa')}
-                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${mobileMapTab === 'mappa' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground'}`}
-              >
-                🗺️ Mappa
-              </button>
-              <button
-                onClick={() => setMobileMapTab('radar')}
-                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${mobileMapTab === 'radar' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground'}`}
-              >
-                📡 Radar
-              </button>
-            </div>
-            <div className="w-16" />
-          </div>
-          <div className="flex-1 min-h-0">
-            {mobileMapTab === 'mappa' ? (
-              <MapSidebar
-                expanded={true}
-                onToggleExpand={() => setMobileMapOpen(false)}
-                onSelectStation={(id) => {
-                  handleSelectStation(id);
-                  setMobileMapOpen(false);
-                }}
-              />
-            ) : (
-              <iframe
-                className="h-full w-full border-0"
-                src="https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=°C&metricWind=km/h&zoom=11&overlay=radar&product=radar&level=surface&lat=46.265&lon=11.800"
-                title="Windy Radar"
-                allow="fullscreen"
-              />
-            )}
-          </div>
-        </div>
-
       </div>
       ) : (
         <main className="flex-1 overflow-y-auto pb-16 md:pb-0">
@@ -469,8 +419,59 @@ const Index = () => {
         </main>
       )}
 
+      {/* Mappa e radar su telefono: a livello radice, sopra intestazione e barra in basso */}
+      <div
+        className={`fixed inset-0 z-[300] md:hidden flex flex-col transition-opacity duration-300 ${mobileMapOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+      >
+        <div className="flex items-center justify-between bg-card border-b px-3 py-2 shrink-0">
+          <button
+            onClick={() => setMobileMapOpen(false)}
+            className="p-1.5 rounded-lg hover:bg-muted transition-colors"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <div className="flex items-center gap-1 bg-muted/50 rounded-lg p-0.5">
+            <button
+              onClick={() => setMobileMapTab('mappa')}
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${mobileMapTab === 'mappa' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground'}`}
+            >
+              🗺️ Mappa
+            </button>
+            <button
+              onClick={() => setMobileMapTab('radar')}
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${mobileMapTab === 'radar' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground'}`}
+            >
+              📡 Radar
+            </button>
+          </div>
+          <div className="w-16" />
+        </div>
+        <div className="flex-1 min-h-0">
+          {mobileMapTab === 'mappa' ? (
+            <MapSidebar
+              expanded={true}
+              onToggleExpand={() => setMobileMapOpen(false)}
+              onSelectStation={(id) => {
+                handleSelectStation(id);
+                setActiveView('situazione');
+                setMobileMapOpen(false);
+              }}
+            />
+          ) : (
+            <iframe
+              className="h-full w-full border-0"
+              src="https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=°C&metricWind=km/h&zoom=11&overlay=radar&product=radar&level=surface&lat=46.265&lon=11.800"
+              title="Windy Radar"
+              allow="fullscreen"
+            />
+          )}
+        </div>
+      </div>
+
       <SiteFooter />
       <div className="h-14 shrink-0 md:hidden" aria-hidden />
+
+      <InstallPrompt />
 
       <MobileBottomNav
         activeView={activeView}

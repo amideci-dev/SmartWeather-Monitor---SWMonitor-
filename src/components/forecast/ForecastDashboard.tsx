@@ -109,12 +109,29 @@ export function ForecastDashboard({ snowStations, localForecasts, localLoading =
         </Card>
       )}
 
+      {/* Ordine: prima il colpo d'occhio, poi la previsione ufficiale, poi la neve, infine i modelli per chi vuole approfondire */}
       {data && stats && !isLoading && !isError && (
-        <>
           <div id="sintesi" className="scroll-mt-4">
             <DailyForecastSection forecast={data} daily={daily} />
           </div>
+      )}
 
+      <div id="ufficiale" className="scroll-mt-4">
+        <LocalForecastSection
+          forecast={localForecasts?.find((item) => item.id === locationId)}
+          locationName={location.name}
+          loading={localLoading}
+        />
+      </div>
+
+      {data && stats && !isLoading && !isError && (
+          <div id="neve-fresca" className="scroll-mt-4">
+            <SnowAccumulationChart forecast={data} snowStation={snowStation} />
+          </div>
+      )}
+
+      {data && stats && !isLoading && !isError && (
+        <div className="space-y-6">
           <section id="ensemble" className="scroll-mt-4 space-y-4">
             <div className="flex flex-wrap items-start gap-3">
               <div>
@@ -183,21 +200,8 @@ export function ForecastDashboard({ snowStations, localForecasts, localLoading =
             <TemperatureSpaghettiChart forecast={data} />
             <PrecipitationForecastChart forecast={data} />
           </div>
-
-          <div id="neve-fresca" className="scroll-mt-4">
-            <SnowAccumulationChart forecast={data} snowStation={snowStation} />
-          </div>
-
-        </>
+        </div>
       )}
-
-      <div id="ufficiale" className="scroll-mt-4">
-        <LocalForecastSection
-          forecast={localForecasts?.find((item) => item.id === locationId)}
-          locationName={location.name}
-          loading={localLoading}
-        />
-      </div>
 
       <div className="flex flex-col gap-2 border-t pt-4 text-[11px] text-muted-foreground sm:flex-row sm:items-center">
         <p>

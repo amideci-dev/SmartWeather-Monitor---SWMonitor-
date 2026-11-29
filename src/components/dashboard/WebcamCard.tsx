@@ -15,7 +15,7 @@ export function WebcamCard({ webcam, onSelectStation }: WebcamCardProps) {
   const [fullscreen, setFullscreen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
-  // L'immagine viene richiesta di nuovo quando scade il suo periodo (1 h per le webcam orarie, 5 min per le altre),
+  // L'immagine viene richiesta di nuovo quando scade il suo periodo (ogni 5 minuti di default),
   // così il browser non resta fermo su una copia vecchia.
   const periodMs = (webcam.refreshMinutes ?? 5) * 60_000;
   useEffect(() => {

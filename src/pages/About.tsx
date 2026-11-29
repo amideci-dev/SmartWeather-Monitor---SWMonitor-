@@ -93,7 +93,7 @@ const About = () => (
       <ul className="list-disc space-y-1 pl-5">
         <li>I valori sono quelli pubblicati dalle fonti, con il loro ritardo e i loro limiti: non sono verificati da questo sito.</li>
         <li>Se una stazione smette di trasmettere compare "Nessun dato disponibile" invece di numeri inventati.</li>
-        <li>Le webcam cambiano immagine ogni ora (o più spesso, a seconda del fornitore).</li>
+        <li>Le webcam ricaricano l'immagine ogni 5 minuti; quanto spesso cambia davvero dipende dal fornitore.</li>
         <li>Le previsioni sono scenari dei modelli matematici, non un bollettino ufficiale.</li>
       </ul>
     </Section>

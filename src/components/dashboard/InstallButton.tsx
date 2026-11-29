@@ -2,6 +2,7 @@ import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 
+/** Pulsante "Installa app" (nel piè di pagina). Appare solo se l'installazione è possibile. */
 export function InstallButton() {
   const { canInstall, showIosHint, install } = useInstallPrompt();
   if (!canInstall && !showIosHint) return null;
@@ -20,11 +21,11 @@ export function InstallButton() {
   return (
     <button
       onClick={onClick}
-      className="flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-muted"
+      className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
       title="Installa come app"
     >
-      <Download className="h-3.5 w-3.5" />
-      <span className="hidden sm:inline">Installa</span>
+      <Download className="h-3 w-3" />
+      Installa app
     </button>
   );
 }
