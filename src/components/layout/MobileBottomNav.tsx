@@ -17,6 +17,7 @@ export function MobileBottomNav({ activeView, onView, onMap, onProfile }: Props)
     }`;
   return (
     <nav
+      data-tour="views-mobile"
       className="fixed inset-x-0 bottom-0 z-[140] flex border-t bg-card/95 backdrop-blur-md md:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       aria-label="Navigazione principale"
@@ -30,10 +31,10 @@ export function MobileBottomNav({ activeView, onView, onMap, onProfile }: Props)
       <button className={item(activeView === 'briefing')} onClick={() => onView('briefing')}>
         <ClipboardList className="h-5 w-5" />Briefing
       </button>
-      <button className={item(false)} onClick={onMap}>
+      <button data-tour="map-btn" className={item(false)} onClick={onMap}>
         <Map className="h-5 w-5" />Mappa
       </button>
-      <button className={item(false)} onClick={onProfile}>
+      <button data-tour="profile-btn" className={item(false)} onClick={onProfile}>
         <SlidersHorizontal className="h-5 w-5" />Profilo
       </button>
     </nav>

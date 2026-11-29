@@ -76,6 +76,7 @@ export function BriefingView({ stations, hydrometers, snowStations, liveOk, load
             <h2 className="text-lg font-bold">Briefing · San Martino</h2>
             <p className="text-xs capitalize text-muted-foreground">{when}</p>
           </div>
+          <span data-tour="briefing-actions" className="inline-flex gap-2">
           <Button size="sm" variant="outline" onClick={regenerate} disabled={busy !== null}>
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${busy === 'refresh' ? 'animate-spin' : ''}`} />Genera ora
           </Button>
@@ -83,6 +84,7 @@ export function BriefingView({ stations, hydrometers, snowStations, liveOk, load
             {typeof navigator !== 'undefined' && 'share' in navigator ? <Share2 className="mr-1.5 h-3.5 w-3.5" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
             Storia
           </Button>
+          </span>
         </div>
         {msg && <p className="text-xs text-muted-foreground">{msg}</p>}
 

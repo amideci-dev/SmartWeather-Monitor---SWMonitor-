@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
-import { ClipboardList, Radio, Waves, Mountain, LayoutGrid, Snowflake, Camera, RefreshCw, X, Activity, CloudSun } from 'lucide-react';
+import { ClipboardList, HelpCircle, Radio, Waves, Mountain, LayoutGrid, Snowflake, Camera, RefreshCw, X, Activity, CloudSun } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
@@ -40,6 +40,7 @@ import { SnowmakingCard } from '@/components/dashboard/SnowmakingCard';
 import { DolineSection } from '@/components/dashboard/DolineSection';
 import { LightningMap } from '@/components/dashboard/LightningMap';
 import { AvalancheCard } from '@/components/dashboard/AvalancheCard';
+import { GuidedTour, tourSeen } from '@/components/layout/GuidedTour';
 import { BriefingView } from '@/components/dashboard/BriefingView';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { usePreferences, isDark } from '@/lib/preferences';
@@ -72,6 +73,13 @@ const Index = () => {
   const [mobileMapTab, setMobileMapTab] = useState<'mappa' | 'radar' | 'fulmini'>('mappa');
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [showAllSections, setShowAllSections] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  // prima visita: la guida parte da sola, dopo che la pagina si è assestata
+  useEffect(() => {
+    if (tourSeen()) return;
+    const t = setTimeout(() => setTourOpen(true), 1200);
+    return () => clearTimeout(t);
+  }, []);
   const { prefs } = usePreferences();
   const profile = getProfile(prefs.profile);
 
@@ -177,7 +185,7 @@ const Index = () => {
 
           {/* Viste principali (desktop): su telefono c'è la barra in basso */}
           <Tabs
-            className="ml-2 hidden md:block"
+            className="ml-2 hidden md:block" data-tour="views"
             value={activeView}
             onValueChange={(value) => {
               setActiveView(value as DashboardView);
@@ -201,9 +209,14 @@ const Index = () => {
           </Tabs>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <ProfileMenu />
-            <AlertBadge alert={liveData?.alert} loading={isLiveLoading} />
-            <AlertsBell alerts={allAlerts} onSelectStation={handleSelectStation} />
+            <span data-tour="profile" className="hidden md:inline-flex"><ProfileMenu /></span>
+            <span data-tour="alerts" className="inline-flex items-center gap-2 sm:gap-3">
+              <AlertBadge alert={liveData?.alert} loading={isLiveLoading} />
+              <AlertsBell alerts={allAlerts} onSelectStation={handleSelectStation} />
+            </span>
+            <button onClick={() => setTourOpen(true)} className="p-1.5 rounded-lg hover:bg-muted transition-colors" title="Guida all'uso" aria-label="Guida all'uso">
+              <HelpCircle className="h-4 w-4 text-muted-foreground" />
+            </button>
             <button
               onClick={() => {
                 queryClient.invalidateQueries({ queryKey: ['live-weather-data'] });
@@ -225,7 +238,7 @@ const Index = () => {
 
       {/* Section navigation — Situazione e Previsioni */}
       <div className={`shrink-0 border-b bg-card/60 ${activeView === 'briefing' ? 'hidden' : ''}`}>
-        <nav className="flex items-center gap-1 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <nav data-tour="sections" className="flex items-center gap-1 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(activeView === 'situazione'
             ? SECTION_NAV_ITEMS.filter((i) => !navHidden(i.id)).sort((a, b) => navOrder(a.id) - navOrder(b.id))
             : FORECAST_NAV_ITEMS
@@ -272,7 +285,7 @@ const Index = () => {
               <AvalancheCard bulletin={liveData?.avalanche} loading={isLiveLoading} />
             </div>
             {/* ─── Summary Overview ─── */}
-            <section id="riepilogo" className={sec('riepilogo').hidden ? 'hidden' : undefined} style={{ order: sec('riepilogo').order }}>
+            <section id="riepilogo" data-tour="stations" className={sec('riepilogo').hidden ? 'hidden' : undefined} style={{ order: sec('riepilogo').order }}>
               <div className="flex items-center gap-2 mb-4">
                 <LayoutGrid className="h-5 w-5 text-primary" />
                 <h2 className="text-lg font-bold">Riepilogo Stazioni</h2>
@@ -378,7 +391,7 @@ const Index = () => {
 
             {/* ─── Innevamento programmato (profilo Piste) ─── */}
             {!sec('innevamento').hidden && (
-              <section id="innevamento" style={{ order: sec('innevamento').order }}>
+              <section id="innevamento" data-tour="innevamento" style={{ order: sec('innevamento').order }}>
                 <SnowmakingCard stations={pisteStations} onSelectStation={handleSelectStation} />
               </section>
             )}
@@ -424,7 +437,7 @@ const Index = () => {
         </main>
 
         {/* Map sidebar — desktop */}
-        <aside
+        <aside data-tour="map"
           className="relative z-0 hidden md:block transition-all duration-300"
           style={{ width: mapExpanded ? '60%' : '25%', minWidth: mapExpanded ? '400px' : '280px', flexShrink: 0 }}
         >
@@ -439,7 +452,7 @@ const Index = () => {
       ) : activeView === 'briefing' ? (
         <BriefingView stations={stations} hydrometers={hydrometers} snowStations={snowStations} liveOk={!!liveData} loading={isLiveLoading} />
       ) : (
-        <main className="flex-1 overflow-y-auto pb-16 md:pb-0">
+        <main data-tour="forecast" className="flex-1 overflow-y-auto pb-16 md:pb-0">
           <ForecastDashboard snowStations={snowStations} localForecasts={liveData?.localForecasts} localLoading={isLiveLoading} />
         </main>
       )}
@@ -505,6 +518,11 @@ const Index = () => {
       <div className="h-14 shrink-0 md:hidden" aria-hidden />
 
       <InstallPrompt />
+      <GuidedTour
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        onView={(v) => { setActiveView(v); setMobileMapOpen(false); }}
+      />
 
       <MobileBottomNav
         activeView={activeView}
