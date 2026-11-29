@@ -37,6 +37,7 @@ import { ProfileSettings } from '@/components/layout/ProfileSettings';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { InstallPrompt } from '@/components/layout/InstallPrompt';
 import { SnowmakingCard } from '@/components/dashboard/SnowmakingCard';
+import { DolinaInfoCard } from '@/components/dashboard/DolinaInfoCard';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { usePreferences, isDark } from '@/lib/preferences';
 import { DEFAULT_SECTION_ORDER, getProfile, SectionId } from '@/lib/profiles';
@@ -324,6 +325,13 @@ const Index = () => {
                 <div className="mt-4">
                   <StationHeader station={station} />
                 </div>
+
+                {/* Doline delle Pale di San Martino: spiegazione per le stazioni di quota */}
+                {(station.id === 'fradusta' || station.id === 'rosetta') && (
+                  <div className="mt-4">
+                    <DolinaInfoCard />
+                  </div>
+                )}
 
                 {/* Cards grid */}
                 <div className={`mt-4 grid gap-6 ${hasWind(station) ? 'lg:grid-cols-2' : 'lg:grid-cols-1 max-w-2xl'}`}>
