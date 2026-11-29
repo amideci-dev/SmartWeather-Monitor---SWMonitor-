@@ -36,6 +36,14 @@ export interface WeatherData {
   perceivedTemp: number | null;
   wetBulb: number | null;
   rainIntensity: number;
+  rainAccum?: {
+    updatedAt: string;
+    h1: number | null;
+    h3: number | null;
+    h6: number | null;
+    yesterday: number | null;
+    month: number | null;
+  };
   pressure: number | null;
   pressureTrend: 'rising' | 'falling' | 'stable';
   pressureTrendValue: number;

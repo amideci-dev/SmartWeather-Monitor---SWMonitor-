@@ -527,6 +527,45 @@ function applyWindWidget(st: any, w: ReturnType<typeof parseWindWidget>) {
   return st;
 }
 
+// ─── Widget pioggia PrimieroMeteo (9meteo_pioggia.php): usato solo se la data è recente ───
+const RAIN_WIDGETS: Record<string, string> = {
+  colbricon: 'https://www.primierometeo.it/colbricon/9meteo_pioggia.php',
+  colverde: 'https://www.primierometeo.it/colverde/9meteo_pioggia.php',
+  passorolle: 'https://www.primierometeo.it/passorolle/9meteo_pioggia.php',
+};
+
+function parseRainWidget(html: string, now = new Date()) {
+  const t = html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  const d = t.match(/Agg\.\s*(\d{2})\/(\d{2})\/(\d{4})\s+ore\s+(\d{1,2}):(\d{2})/);
+  if (!d) return null;
+  // ora locale (Europe/Rome) confrontata con l'ora locale attuale
+  const rome = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(now).replace(' ', 'T');
+  const age = Date.parse(rome + ':00Z') - Date.parse(`${d[3]}-${d[2]}-${d[1]}T${d[4].padStart(2, '0')}:${d[5]}:00Z`);
+  if (!Number.isFinite(age) || age > 12 * 3600 * 1000) return null; // pluviometro fermo
+  const n = (re: RegExp) => { const m = t.match(re); return m ? parseFloat(m[1]) : null; };
+  const today = n(/ore\s+\d{1,2}:\d{2}\s+([\d.]+)\s*mm/);
+  if (today === null) return null;
+  return {
+    updatedAt: `${d[1]}/${d[2]}/${d[3]} ore ${d[4]}:${d[5]}`,
+    today,
+    rate: n(/Instantanea\s+([\d.]+)\s*mm\s*\/\s*hr/i),
+    rateMax: n(/Max\s+Istantanea\s+([\d.]+)\s*mm/i),
+    h1: n(/1 ora\s+([\d.]+)\s*mm/), h3: n(/3 ore\s+([\d.]+)\s*mm/), h6: n(/6 ore\s+([\d.]+)\s*mm/),
+    yesterday: n(/ieri\s+([\d.]+)\s*mm/), month: n(/mese\s+([\d.]+)\s*mm/),
+  };
+}
+
+// deno-lint-ignore no-explicit-any
+function applyRainWidget(st: any, r: ReturnType<typeof parseRainWidget>) {
+  if (!r || !st?.weather) return st;
+  const w = st.weather;
+  w.dailyExtremes.dailyRain = r.today;
+  if (r.rate !== null) w.rainIntensity = r.rate;
+  if (r.rateMax !== null) w.dailyExtremes.maxRainIntensity = r.rateMax;
+  w.rainAccum = { updatedAt: r.updatedAt, h1: r.h1, h3: r.h3, h6: r.h6, yesterday: r.yesterday, month: r.month };
+  return st;
+}
+
 async function fetchHtmlStation(config: typeof HTML_STATIONS[0]) {
   if (config.id === 'rosetta') return fetchRosetta(config.id);
   try {
@@ -542,12 +581,15 @@ async function fetchHtmlStation(config: typeof HTML_STATIONS[0]) {
     } catch {
       html = new TextDecoder('windows-1252').decode(buf);
     }
-    const st = parsePrimieroHtml(html, config.id);
+    let st = parsePrimieroHtml(html, config.id);
     const wu = WIND_WIDGETS[config.id];
-    if (wu) {
-      try { return applyWindWidget(st, parseWindWidget(await curlText(wu, 10))); }
-      catch (e) { console.error(`Wind widget ${config.id}:`, e); }
-    }
+    const ru = RAIN_WIDGETS[config.id];
+    const [wind, rain] = await Promise.all([
+      wu ? curlText(wu, 10).then(parseWindWidget).catch((e) => { console.error(`Wind widget ${config.id}:`, e); return null; }) : null,
+      ru ? curlText(ru, 10).then((h) => parseRainWidget(h)).catch((e) => { console.error(`Rain widget ${config.id}:`, e); return null; }) : null,
+    ]);
+    if (wind) st = applyWindWidget(st, wind);
+    if (rain) st = applyRainWidget(st, rain);
     return st;
   } catch (e) {
     console.error(`Error fetching HTML station ${config.id}:`, e);

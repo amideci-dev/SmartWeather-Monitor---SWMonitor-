@@ -661,6 +661,42 @@ function apply_wind_widget(array $st, ?array $w): array {
   return $st;
 }
 
+// ─── Widget pioggia PrimieroMeteo (9meteo_pioggia.php): usato solo se la data è recente ───
+const RAIN_WIDGETS = [
+  'colbricon' => 'https://www.primierometeo.it/colbricon/9meteo_pioggia.php',
+  'colverde' => 'https://www.primierometeo.it/colverde/9meteo_pioggia.php',
+  'passorolle' => 'https://www.primierometeo.it/passorolle/9meteo_pioggia.php',
+];
+
+function parse_rain_widget(string $html): ?array {
+  $t = trim(preg_replace('~\s+~u', ' ', str_replace('&nbsp;', ' ', preg_replace('~<[^>]*>~', ' ', preg_replace('~<style.*?</style>~is', ' ', $html)))));
+  $d = firstMatch('~Agg\.\s*(\d{2})/(\d{2})/(\d{4})\s+ore\s+(\d{1,2}):(\d{2})~u', $t);
+  if (!$d) return null;
+  $when = DateTime::createFromFormat('d/m/Y H:i', "$d[1]/$d[2]/$d[3] $d[4]:$d[5]", new DateTimeZone('Europe/Rome'));
+  if (!$when || (time() - $when->getTimestamp()) > 12 * 3600) return null; // pluviometro fermo
+  $n = fn(string $re) => ($m = firstMatch($re, $t)) ? (float)$m[1] : null;
+  $today = $n('~ore\s+\d{1,2}:\d{2}\s+([\d.]+)\s*mm~u');
+  if ($today === null) return null;
+  return [
+    'updatedAt' => "$d[1]/$d[2]/$d[3] ore $d[4]:$d[5]",
+    'today' => $today,
+    'rate' => $n('~Instantanea\s+([\d.]+)\s*mm\s*/\s*hr~iu'),
+    'rateMax' => $n('~Max\s+Istantanea\s+([\d.]+)\s*mm~iu'),
+    'h1' => $n('~1 ora\s+([\d.]+)\s*mm~u'), 'h3' => $n('~3 ore\s+([\d.]+)\s*mm~u'), 'h6' => $n('~6 ore\s+([\d.]+)\s*mm~u'),
+    'yesterday' => $n('~ieri\s+([\d.]+)\s*mm~u'), 'month' => $n('~mese\s+([\d.]+)\s*mm~u'),
+  ];
+}
+
+function apply_rain_widget(array $st, ?array $r): array {
+  if (!$r || empty($st['weather'])) return $st;
+  $w = &$st['weather'];
+  $w['dailyExtremes']['dailyRain'] = $r['today'];
+  if ($r['rate'] !== null) $w['rainIntensity'] = $r['rate'];
+  if ($r['rateMax'] !== null) $w['dailyExtremes']['maxRainIntensity'] = $r['rateMax'];
+  $w['rainAccum'] = ['updatedAt' => $r['updatedAt'], 'h1' => $r['h1'], 'h3' => $r['h3'], 'h6' => $r['h6'], 'yesterday' => $r['yesterday'], 'month' => $r['month']];
+  return $st;
+}
+
 // ─── Raccolta ───
 function collect(): array {
   @set_time_limit(90);
@@ -676,6 +712,7 @@ function collect(): array {
   $urls['alert'] = ALERT_PAGE;
   foreach (LOCAL_FORECASTS as $c) $urls['fc:' . $c['id']] = 'https://meteo.report/var/data/forecasts/' . $c['file'] . '.json';
   foreach (DOLINE_SITES as $c) $urls['dl:' . $c['id']] = 'https://doline.meteotriveneto.it/decentlabscript/' . $c['slug'] . '.php';
+  foreach (RAIN_WIDGETS as $id => $u) $urls['rw:' . $id] = $u;
   foreach (WIND_WIDGETS as $id => $u) $urls['wd:' . $id] = $u;
   if (WU_API_KEY !== '') $urls['wu'] = 'https://api.weather.com/v2/pws/observations/current?stationId=' . urlencode(WU_STATION_ID) . '&format=json&units=m&apiKey=' . urlencode(WU_API_KEY);
 
@@ -691,6 +728,9 @@ function collect(): array {
       $st = parse_primiero(to_utf8(body_of($r['html:' . $c['id']])), $c['id']);
       if (isset($r['wd:' . $c['id']])) {
         try { $st = apply_wind_widget($st, parse_wind_widget(to_utf8(body_of($r['wd:' . $c['id']])))); } catch (Throwable $e) { /* resta il dato della pagina principale */ }
+      }
+      if (isset($r['rw:' . $c['id']])) {
+        try { $st = apply_rain_widget($st, parse_rain_widget(to_utf8(body_of($r['rw:' . $c['id']])))); } catch (Throwable $e) { /* pluviometro non disponibile */ }
       }
       return $st;
     });
