@@ -3,6 +3,23 @@ import { supabase } from '@/integrations/supabase/client';
 import { LiveAlert } from '@/data/mockAlert';
 import { LocalForecast } from '@/types/localForecast';
 
+export interface DolinaSite {
+  id: string;
+  name: string;
+  role: 'fondo' | 'pendio' | 'sella';
+  unreachable?: boolean;
+  error?: string;
+  time?: string; // ora locale naive "YYYY-MM-DDTHH:mm:ss"
+  temperature?: number | null;
+  humidity?: number | null;
+  sourceUrl?: string;
+}
+
+export interface DolineData {
+  pageUrl: string;
+  sites: DolinaSite[];
+}
+
 interface LiveStationData {
   id: string;
   unreachable: boolean;
@@ -21,6 +38,7 @@ interface LiveWeatherResponse {
   snowStations?: any[];
   alert?: LiveAlert;
   localForecasts?: LocalForecast[];
+  doline?: DolineData;
 }
 
 async function fetchLiveData(): Promise<LiveWeatherResponse> {

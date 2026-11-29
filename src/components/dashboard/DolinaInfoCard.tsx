@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ChevronDown, ExternalLink, Snowflake } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DolineData } from '@/hooks/useLiveWeatherData';
+import { nowRomeNaive } from '@/lib/localForecast';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 const LINKS = [
@@ -8,8 +10,60 @@ const LINKS = [
   { href: 'https://doline.meteotriveneto.it/monitoraggiofradusta/', label: 'Monitoraggio di Busa Fradusta' },
 ];
 
+const ROLE_LABEL: Record<string, string> = { fondo: 'Fondo', pendio: 'Pendio', sella: 'Sella' };
+
+const fmtT = (v: number) => `${v.toFixed(1).replace('.', ',')} °C`;
+
+function ageMinutes(naive?: string): number | null {
+  if (!naive) return null;
+  const a = Date.parse(naive + 'Z');
+  const b = Date.parse(nowRomeNaive() + 'Z');
+  return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 60000) : null;
+}
+
+function LiveSites({ data }: { data: DolineData }) {
+  const sites = data.sites.filter((s) => !s.unreachable && typeof s.temperature === 'number');
+  if (!sites.length) return null;
+  const bottom = sites.find((s) => s.role === 'fondo');
+  const slope = sites.find((s) => s.role === 'pendio');
+  const diff = bottom && slope ? (slope.temperature as number) - (bottom.temperature as number) : null;
+  return (
+    <div className="space-y-2 rounded-lg bg-background/70 p-3">
+      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Busa Fradusta, adesso</div>
+      <div className="grid grid-cols-3 gap-2">
+        {sites.map((s) => {
+          const age = ageMinutes(s.time);
+          const stale = age !== null && age > 60;
+          return (
+            <div key={s.id} className="rounded-md border p-2 text-center">
+              <div className="text-[11px] text-muted-foreground">{ROLE_LABEL[s.role] ?? s.name}</div>
+              <div className="text-lg font-bold tabular-nums">{fmtT(s.temperature as number)}</div>
+              {typeof s.humidity === 'number' && <div className="text-[11px] text-muted-foreground">{s.humidity}% umidità</div>}
+              <div className={`text-[10px] ${stale ? 'text-warning' : 'text-muted-foreground'}`}>
+                {s.time ? `${s.time.slice(11, 16)}${stale ? ' (dato non recente)' : ''}` : ''}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {diff !== null && diff >= 2 && (
+        <p className="text-xs text-muted-foreground">
+          Il fondo è <strong>{diff.toFixed(1).replace('.', ',')} °C</strong> più freddo del pendio: è l'inversione termica
+          di cui si parla qui sotto.
+        </p>
+      )}
+      <p className="text-[11px] text-muted-foreground">
+        Dati di ODV MeteoTriveneto, non verificati.{' '}
+        <a href={data.pageUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">
+          Pagina ufficiale
+        </a>
+      </p>
+    </div>
+  );
+}
+
 /** Riquadro divulgativo sulle doline delle Pale di San Martino (stazioni Fradusta e Rosetta). */
-export function DolinaInfoCard() {
+export function DolinaInfoCard({ doline }: { doline?: DolineData }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -26,6 +80,7 @@ export function DolinaInfoCard() {
           parti <em>buse</em>), a circa 2500-2650 m. Nelle notti serene e senza vento qui si misurano temperature molto
           più basse che nelle zone vicine alla stessa quota.
         </p>
+        {doline && <LiveSites data={doline} />}
         <p className="rounded-lg bg-background/70 p-3">
           <span className="font-semibold">Record italiano:</span> −50,6 °C il 7 gennaio 2022 a Busa Riviera (2634 m).
           Il primato precedente era −49,6 °C, a Busa Fradusta Nord il 10 febbraio 2013.

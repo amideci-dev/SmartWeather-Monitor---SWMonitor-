@@ -329,7 +329,7 @@ const Index = () => {
                 {/* Doline delle Pale di San Martino: spiegazione per le stazioni di quota */}
                 {(station.id === 'fradusta' || station.id === 'rosetta') && (
                   <div className="mt-4">
-                    <DolinaInfoCard />
+                    <DolinaInfoCard doline={liveData?.doline} />
                   </div>
                 )}
 

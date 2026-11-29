@@ -598,6 +598,32 @@ function parse_local_forecast(string $text, array $cfg): array {
           'end' => (string)($j['end'] ?? ''), 'hourly' => $hourly, 'daily' => $daily];
 }
 
+// ─── Doline Busa Fradusta (MeteoTriveneto, pagine widget) ───
+const DOLINE_PAGE = 'https://doline.meteotriveneto.it/monitoraggiofradusta/';
+const DOLINE_SITES = [
+  ['id' => 'busa', 'name' => 'Fondo della Busa', 'role' => 'fondo', 'slug' => 'busafradusta'],
+  ['id' => 'pendio', 'name' => 'Pendio', 'role' => 'pendio', 'slug' => 'pendiofradusta'],
+  ['id' => 'sella', 'name' => 'Sella (sbocco aria fredda)', 'role' => 'sella', 'slug' => 'sellafradusta'],
+];
+
+function parse_dolina_page(string $html, array $cfg): array {
+  $html = preg_replace('~<style.*?</style>|<title.*?</title>~is', ' ', $html);
+  $text = str_replace('&nbsp;', ' ', strip_tags($html));
+  if (!preg_match('~Agg\.\s*(\d{2})/(\d{2})/(\d{4})\s+ore\s+(\d{2}):(\d{2})(?::(\d{2}))?~', $text, $d)
+      || !preg_match('~(-?\d+(?:[.,]\d+)?)\s*C\b~', $text, $t)) {
+    throw new RuntimeException('Pagina doline: formato non riconosciuto');
+  }
+  $temp = (float)str_replace(',', '.', $t[1]);
+  $hum = preg_match('~(\d{1,3})\s*%~', $text, $h) ? (int)$h[1] : null;
+  return [
+    'id' => $cfg['id'], 'name' => $cfg['name'], 'role' => $cfg['role'],
+    'time' => sprintf('%s-%s-%sT%s:%s:%s', $d[3], $d[2], $d[1], $d[4], $d[5], $d[6] ?? '00'),
+    'temperature' => $temp,
+    'humidity' => ($hum !== null && $hum <= 100) ? $hum : null,
+    'sourceUrl' => 'https://doline.meteotriveneto.it/decentlabscript/' . $cfg['slug'] . '.php',
+  ];
+}
+
 // ─── Raccolta ───
 function collect(): array {
   @set_time_limit(90);
@@ -612,6 +638,7 @@ function collect(): array {
   foreach (SNOW_STATIONS as $c) $urls['sn:' . $c['id']] = "https://dati.meteotrentino.it/service.asmx/rilieviNeveStagionaliUnaStazioneValangheJson?stagione=$season&camponeve={$c['campo']}";
   $urls['alert'] = ALERT_PAGE;
   foreach (LOCAL_FORECASTS as $c) $urls['fc:' . $c['id']] = 'https://meteo.report/var/data/forecasts/' . $c['file'] . '.json';
+  foreach (DOLINE_SITES as $c) $urls['dl:' . $c['id']] = 'https://doline.meteotriveneto.it/decentlabscript/' . $c['slug'] . '.php';
   if (WU_API_KEY !== '') $urls['wu'] = 'https://api.weather.com/v2/pws/observations/current?stationId=' . urlencode(WU_STATION_ID) . '&format=json&units=m&apiKey=' . urlencode(WU_API_KEY);
 
   $r = fetch_all($urls);
@@ -639,10 +666,16 @@ function collect(): array {
 
   $fc = []; foreach (LOCAL_FORECASTS as $c) $fc[] = $safe($c['id'], fn() => parse_local_forecast(body_of($r['fc:' . $c['id']]), $c));
 
+  $dl = []; foreach (DOLINE_SITES as $c) {
+    try { $dl[] = parse_dolina_page(to_utf8(body_of($r['dl:' . $c['id']])), $c); }
+    catch (Throwable $e) { $dl[] = ['id' => $c['id'], 'name' => $c['name'], 'role' => $c['role'], 'unreachable' => true, 'error' => $e->getMessage()]; }
+  }
+
   return [
     'success' => true, 'timestamp' => gmdate('c'),
     'stations' => array_merge($html, $xml, [$wu]),
     'hydrometers' => $hy, 'snowStations' => $sn, 'alert' => $alert, 'localForecasts' => $fc,
+    'doline' => ['pageUrl' => DOLINE_PAGE, 'sites' => $dl],
   ];
 }
 

@@ -835,6 +835,44 @@ async function fetchLocalForecast(cfg: typeof LOCAL_FORECASTS[0]) {
   }
 }
 
+// ─── Doline Busa Fradusta (MeteoTriveneto, pagine widget) ───
+const DOLINE_SITES = [
+  { id: 'busa', name: 'Fondo della Busa', role: 'fondo', slug: 'busafradusta' },
+  { id: 'pendio', name: 'Pendio', role: 'pendio', slug: 'pendiofradusta' },
+  { id: 'sella', name: 'Sella (sbocco aria fredda)', role: 'sella', slug: 'sellafradusta' },
+];
+const DOLINE_PAGE = 'https://doline.meteotriveneto.it/monitoraggiofradusta/';
+
+function parseDolinaPage(html: string, cfg: { id: string; name: string; role: string; slug: string }) {
+  const text = html
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<title[\s\S]*?<\/title>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ');
+  const d = text.match(/Agg\.\s*(\d{2})\/(\d{2})\/(\d{4})\s+ore\s+(\d{2}):(\d{2})(?::(\d{2}))?/);
+  const t = text.match(/(-?\d+(?:[.,]\d+)?)\s*C\b/);
+  const h = text.match(/(\d{1,3})\s*%/);
+  if (!d || !t) throw new Error('Pagina doline: formato non riconosciuto');
+  const temp = Number(t[1].replace(',', '.'));
+  const hum = h ? Number(h[1]) : null;
+  return {
+    id: cfg.id, name: cfg.name, role: cfg.role,
+    time: `${d[3]}-${d[2]}-${d[1]}T${d[4]}:${d[5]}:${d[6] ?? '00'}`, // ora locale (Europe/Rome)
+    temperature: Number.isFinite(temp) ? temp : null,
+    humidity: hum !== null && hum >= 0 && hum <= 100 ? hum : null,
+    sourceUrl: `https://doline.meteotriveneto.it/decentlabscript/${cfg.slug}.php`,
+  };
+}
+
+async function fetchDolina(cfg: typeof DOLINE_SITES[0]) {
+  try {
+    return parseDolinaPage(await curlText(`https://doline.meteotriveneto.it/decentlabscript/${cfg.slug}.php`, 12), cfg);
+  } catch (e) {
+    console.error(`Error fetching dolina ${cfg.id}:`, e);
+    return { id: cfg.id, name: cfg.name, role: cfg.role, unreachable: true, error: String(e) };
+  }
+}
+
 // ─── Collector con cache ───
 async function collect() {
   // XML stations sequentially (come nell'originale) per non stressare MeteoTrentino
@@ -842,13 +880,14 @@ async function collect() {
   for (const station of XML_STATIONS) {
     xmlResults.push(await fetchXmlStation(station));
   }
-  const [htmlResults, wuResult, hydroResults, snowResults, alertResult, localForecasts] = await Promise.all([
+  const [htmlResults, wuResult, hydroResults, snowResults, alertResult, localForecasts, doline] = await Promise.all([
     Promise.all(HTML_STATIONS.map(fetchHtmlStation)),
     fetchWunderground(),
     Promise.all(HYDROMETERS.map(fetchHydrometer)),
     Promise.all(SNOW_STATIONS.map(fetchSnowStation)),
     fetchAlert(),
     Promise.all(LOCAL_FORECASTS.map(fetchLocalForecast)),
+    Promise.all(DOLINE_SITES.map(fetchDolina)),
   ]);
   return {
     success: true,
@@ -858,6 +897,7 @@ async function collect() {
     snowStations: snowResults,
     alert: alertResult,
     localForecasts,
+    doline: { pageUrl: DOLINE_PAGE, sites: doline },
   };
 }
 
