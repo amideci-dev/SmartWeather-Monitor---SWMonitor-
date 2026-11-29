@@ -46,12 +46,13 @@ import { DEFAULT_SECTION_ORDER, getProfile, SectionId } from '@/lib/profiles';
 
 type DashboardView = 'situazione' | 'previsioni';
 
-const SECTION_NAV_ITEMS: { id: SectionId; label: string; icon: string }[] = [
+const SECTION_NAV_ITEMS: { id: SectionId | 'valanghe'; label: string; icon: string }[] = [
   { id: 'innevamento', label: 'Innevamento', icon: '🎿' },
   { id: 'riepilogo', label: 'Stazioni', icon: '📊' },
   { id: 'webcams', label: 'Webcams', icon: '📷' },
   { id: 'idrometri', label: 'Idrometri', icon: '🌊' },
   { id: 'neve', label: 'Dati Neve', icon: '❄️' },
+  { id: 'valanghe', label: 'Valanghe', icon: '⚠️' },
 ];
 
 const FORECAST_NAV_ITEMS = [
@@ -89,6 +90,9 @@ const Index = () => {
   // Sezioni visibili e ordine: profilo "nessuno" (o "mostra tutto") = come sempre
   const profileHidesSomething = profile.sections.length > 0;
   const useProfileLayout = profileHidesSomething && !showAllSections;
+  // Fetch live data
+  const { data: liveData, isLoading: isLiveLoading } = useLiveWeatherData();
+  const liveDataEarly = liveData;
   const sectionOrder: SectionId[] = useProfileLayout
     ? profile.sections
     : profile.sections.includes('innevamento')
@@ -98,9 +102,12 @@ const Index = () => {
     const idx = sectionOrder.indexOf(id);
     return { hidden: idx === -1, order: (idx === -1 ? 99 : idx) * 10 };
   };
+  // Bollettino valanghe: subito dopo i nivometri (o prima delle doline se i nivometri sono nascosti)
+  const hasAvalanche = !!liveDataEarly?.avalanche && liveDataEarly.avalanche.status !== 'unavailable';
+  const avalancheOrder = sec('neve').hidden ? 450 : sec('neve').order + 1;
+  const navOrder = (id: SectionId | 'valanghe') => (id === 'valanghe' ? avalancheOrder : sec(id).order);
+  const navHidden = (id: SectionId | 'valanghe') => (id === 'valanghe' ? !hasAvalanche : sec(id).hidden);
 
-  // Fetch live data
-  const { data: liveData, isLoading: isLiveLoading } = useLiveWeatherData();
 
   // Merge live data with mock station definitions
   const stations = useMemo(
@@ -215,7 +222,7 @@ const Index = () => {
       <div className="shrink-0 border-b bg-card/60">
         <nav className="flex items-center gap-1 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(activeView === 'situazione'
-            ? SECTION_NAV_ITEMS.filter((i) => !sec(i.id).hidden).sort((a, b) => sec(a.id).order - sec(b.id).order)
+            ? SECTION_NAV_ITEMS.filter((i) => !navHidden(i.id)).sort((a, b) => navOrder(a.id) - navOrder(b.id))
             : FORECAST_NAV_ITEMS
           ).map((item) => (
             <button
@@ -255,8 +262,8 @@ const Index = () => {
                 </button>
               </div>
             )}
-            {/* Bollettino valanghe: sempre in alto, qualunque profilo */}
-            <div style={{ order: -2 }} className="empty:hidden">
+            {/* Bollettino valanghe: dopo i nivometri */}
+            <div id="valanghe" style={{ order: avalancheOrder }} className="empty:hidden">
               <AvalancheCard bulletin={liveData?.avalanche} loading={isLiveLoading} />
             </div>
             {/* ─── Summary Overview ─── */}
