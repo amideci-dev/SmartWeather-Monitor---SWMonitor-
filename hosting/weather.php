@@ -901,6 +901,19 @@ if (!defined('SWM_TEST')) {
         . ' | chiave WU ' . (WU_API_KEY !== '' && WU_API_KEY !== 'METTI_QUI_LA_CHIAVE' ? 'impostata' : 'NON impostata')
         . ' | cartella scrivibile ' . (is_writable(__DIR__) ? 'si' : 'NO') . "\n";
       if ($GLOBALS['swm_config_error']) echo 'ERRORE ' . $GLOBALS['swm_config_error'] . "\n";
+      if ($_GET['debug'] === 'cache') {
+        // Diagnostica copia salvata: quanto è vecchia e se contiene le sezioni nuove
+        $f = __DIR__ . '/weather-cache.json';
+        if (!is_file($f)) echo "Nessuna copia salvata\n";
+        else {
+          $c = (string)file_get_contents($f);
+          echo 'Copia salvata: ' . (time() - filemtime($f)) . ' s fa, ' . strlen($c) . " byte\n";
+          foreach (['doline', 'avalanche', 'localForecasts', 'alert', 'rainAccum', 'updatedAt'] as $k) echo str_pad($k, 16) . (strpos($c, '"' . $k . '"') !== false ? 'presente' : 'ASSENTE') . "\n";
+          $j = json_decode($c, true);
+          echo 'timestamp raccolta: ' . ($j['timestamp'] ?? '?') . ' | adesso (UTC): ' . gmdate('c') . "\n";
+          if (!empty($j['doline']['sites'])) foreach ($j['doline']['sites'] as $x) echo ' doline ' . ($x['id'] ?? '?') . ': ' . (isset($x['temperature']) ? $x['temperature'] . ' C' : 'ERRORE ' . ($x['error'] ?? '?')) . "\n";
+        }
+      }
       if ($_GET['debug'] === 'fetch') {
         // Diagnostica: esito e tempo di ogni fonte, nello stesso ordine della raccolta
         $t0 = microtime(true);
