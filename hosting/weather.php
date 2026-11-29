@@ -714,6 +714,20 @@ if (!defined('SWM_TEST')) {
         . ' | chiave WU ' . (WU_API_KEY !== '' && WU_API_KEY !== 'METTI_QUI_LA_CHIAVE' ? 'impostata' : 'NON impostata')
         . ' | cartella scrivibile ' . (is_writable(__DIR__) ? 'si' : 'NO') . "\n";
       if ($GLOBALS['swm_config_error']) echo 'ERRORE ' . $GLOBALS['swm_config_error'] . "\n";
+      if ($_GET['debug'] === 'snow') {
+        // Diagnostica campi neve: risposta grezza della fonte e risultato della lettura
+        $season = snow_season();
+        $urls = [];
+        foreach (SNOW_STATIONS as $c) $urls[$c['id']] = "https://dati.meteotrentino.it/service.asmx/rilieviNeveStagionaliUnaStazioneValangheJson?stagione=$season&camponeve={$c['campo']}";
+        $r = fetch_all($urls);
+        foreach (SNOW_STATIONS as $c) {
+          $x = $r[$c['id']];
+          echo "\n=== {$c['id']} (campo {$c['campo']}, stagione $season)\nURL: {$urls[$c['id']]}\nHTTP {$x['code']} | " . strlen($x['body']) . " byte | errore curl: " . ($x['err'] ?: '-') . "\n";
+          echo 'Inizio risposta: ' . substr(preg_replace('~\s+~', ' ', $x['body']), 0, 300) . "\n";
+          try { echo 'Lettura: ' . json_encode(parse_snow($x['body'], $c), JSON_UNESCAPED_UNICODE) . "\n"; }
+          catch (Throwable $e) { echo 'Lettura FALLITA: ' . $e->getMessage() . "\n"; }
+        }
+      }
       exit;
     }
     main();
