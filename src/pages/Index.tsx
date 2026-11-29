@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
-import { Radio, Waves, Mountain, LayoutGrid, Snowflake, Camera, RefreshCw, X, Activity, CloudSun } from 'lucide-react';
+import { ClipboardList, Radio, Waves, Mountain, LayoutGrid, Snowflake, Camera, RefreshCw, X, Activity, CloudSun } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
@@ -40,11 +40,12 @@ import { SnowmakingCard } from '@/components/dashboard/SnowmakingCard';
 import { DolineSection } from '@/components/dashboard/DolineSection';
 import { LightningMap } from '@/components/dashboard/LightningMap';
 import { AvalancheCard } from '@/components/dashboard/AvalancheCard';
+import { BriefingView } from '@/components/dashboard/BriefingView';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { usePreferences, isDark } from '@/lib/preferences';
 import { DEFAULT_SECTION_ORDER, getProfile, SectionId } from '@/lib/profiles';
 
-type DashboardView = 'situazione' | 'previsioni';
+type DashboardView = 'situazione' | 'previsioni' | 'briefing';
 
 const SECTION_NAV_ITEMS: { id: SectionId | 'valanghe'; label: string; icon: string }[] = [
   { id: 'innevamento', label: 'Innevamento', icon: '🎿' },
@@ -192,6 +193,10 @@ const Index = () => {
                 <CloudSun className="h-3.5 w-3.5" />
                 Previsioni
               </TabsTrigger>
+              <TabsTrigger value="briefing" className="gap-1.5 px-3 text-xs">
+                <ClipboardList className="h-3.5 w-3.5" />
+                Briefing
+              </TabsTrigger>
             </TabsList>
           </Tabs>
 
@@ -219,7 +224,7 @@ const Index = () => {
       </header>
 
       {/* Section navigation — Situazione e Previsioni */}
-      <div className="shrink-0 border-b bg-card/60">
+      <div className={`shrink-0 border-b bg-card/60 ${activeView === 'briefing' ? 'hidden' : ''}`}>
         <nav className="flex items-center gap-1 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(activeView === 'situazione'
             ? SECTION_NAV_ITEMS.filter((i) => !navHidden(i.id)).sort((a, b) => navOrder(a.id) - navOrder(b.id))
@@ -431,6 +436,8 @@ const Index = () => {
         </aside>
 
       </div>
+      ) : activeView === 'briefing' ? (
+        <BriefingView stations={stations} hydrometers={hydrometers} snowStations={snowStations} liveOk={!!liveData} loading={isLiveLoading} />
       ) : (
         <main className="flex-1 overflow-y-auto pb-16 md:pb-0">
           <ForecastDashboard snowStations={snowStations} localForecasts={liveData?.localForecasts} localLoading={isLiveLoading} />

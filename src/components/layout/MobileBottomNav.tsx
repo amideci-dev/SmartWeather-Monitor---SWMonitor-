@@ -1,6 +1,6 @@
-import { Activity, CloudSun, Map, SlidersHorizontal } from 'lucide-react';
+import { Activity, ClipboardList, CloudSun, Map, SlidersHorizontal } from 'lucide-react';
 
-export type MobileView = 'situazione' | 'previsioni';
+export type MobileView = 'situazione' | 'previsioni' | 'briefing';
 
 interface Props {
   activeView: MobileView;
@@ -26,6 +26,9 @@ export function MobileBottomNav({ activeView, onView, onMap, onProfile }: Props)
       </button>
       <button className={item(activeView === 'previsioni')} onClick={() => onView('previsioni')}>
         <CloudSun className="h-5 w-5" />Previsioni
+      </button>
+      <button className={item(activeView === 'briefing')} onClick={() => onView('briefing')}>
+        <ClipboardList className="h-5 w-5" />Briefing
       </button>
       <button className={item(false)} onClick={onMap}>
         <Map className="h-5 w-5" />Mappa
