@@ -6,6 +6,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WeatherStation } from '@/types/weather';
+import { SnowmakingOutlook } from './SnowmakingOutlook';
+import { SnowmakingFaq } from './SnowmakingFaq';
 import { usePreferences } from '@/lib/preferences';
 import {
   classifyWetBulb, DEFAULT_THRESHOLDS, LEVEL_LABEL, SnowmakingLevel, stationWetBulb,
@@ -122,10 +124,12 @@ export function SnowmakingCard({ stations, onSelectStation }: { stations: Weathe
             </button>
           );
         })}
+        <SnowmakingOutlook stations={stations} />
         <p className="pt-1 text-[11px] text-muted-foreground">
           Bulbo umido: misurato dalla stazione se disponibile, altrimenti calcolato da temperatura, umidità e pressione (stimata dalla quota).
-          Il valore è quello di adesso: non è una previsione.
+          I valori delle stazioni sono quelli di adesso; la previsione è nel riquadro delle prossime 72 ore.
         </p>
+        <SnowmakingFaq />
       </CardContent>
     </Card>
   );
