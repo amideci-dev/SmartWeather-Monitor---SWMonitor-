@@ -63,7 +63,7 @@ function LiveSites({ data }: { data: DolineData }) {
 }
 
 /** Riquadro divulgativo sulle doline delle Pale di San Martino (stazioni Fradusta e Rosetta). */
-export function DolinaInfoCard({ doline }: { doline?: DolineData }) {
+export function DolinaInfoCard({ doline }: { doline?: DolineData } = {}) {
   const [open, setOpen] = useState(false);
 
   return (
