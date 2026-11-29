@@ -45,6 +45,33 @@ export function MapSidebar({ expanded, onToggleExpand, onSelectStation }: MapSid
       }
     ).addTo(map);
 
+    // Livelli radar ufficiali Radar-DPC (Protezione Civile), WMS aperto: sempre l'ultimo campione disponibile
+    const dpc = (layer: string, opacity = 0.65) =>
+      L.tileLayer.wms('https://radar-geowebcache.protezionecivile.it/service/wms', {
+        layers: `radar:${layer}`,
+        format: 'image/png',
+        transparent: true,
+        version: '1.1.1',
+        tiled: true,
+        opacity,
+        attribution: 'Radar-DPC &middot; Dip. Protezione Civile (CC BY-SA 4.0)',
+      } as L.WMSOptions);
+    L.control
+      .layers(
+        undefined,
+        {
+          '🌧️ Intensità pioggia (mm/h)': dpc('sri'),
+          '💧 Pioggia ultima ora': dpc('srt1'),
+          '💧 Pioggia 3 ore': dpc('srt3'),
+          '💧 Pioggia 6 ore': dpc('srt6'),
+          '💧 Pioggia 12 ore': dpc('srt12'),
+          '💧 Pioggia 24 ore': dpc('srt24'),
+          '⚠️ Piogge intense (HRD)': dpc('hrd'),
+        },
+        { collapsed: true, position: 'topleft' }
+      )
+      .addTo(map);
+
     // Mapy.cz logo (required by TOS)
     const LogoControl = L.Control.extend({
       options: { position: 'bottomleft' as L.ControlPosition },
