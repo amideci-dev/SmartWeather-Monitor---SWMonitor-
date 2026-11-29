@@ -901,6 +901,21 @@ if (!defined('SWM_TEST')) {
         . ' | chiave WU ' . (WU_API_KEY !== '' && WU_API_KEY !== 'METTI_QUI_LA_CHIAVE' ? 'impostata' : 'NON impostata')
         . ' | cartella scrivibile ' . (is_writable(__DIR__) ? 'si' : 'NO') . "\n";
       if ($GLOBALS['swm_config_error']) echo 'ERRORE ' . $GLOBALS['swm_config_error'] . "\n";
+      if ($_GET['debug'] === 'doline') {
+        // Diagnostica doline: cosa riceve davvero l'hosting e come viene letto
+        foreach (DOLINE_SITES as $c) {
+          $u = 'https://doline.meteotriveneto.it/decentlabscript/' . $c['slug'] . '.php';
+          $x = fetch_all(['d' => $u])['d'];
+          echo "\n=== {$c['id']}  HTTP {$x['code']}  " . strlen($x['body']) . " byte  curl: " . ($x['err'] ?: '-') . "\n";
+          $h = preg_replace('~<style.*?</style>|<title.*?</title>~is', ' ', $x['body']);
+          echo 'preg_replace: ' . ($h === null ? 'ERRORE ' . preg_last_error_msg() : 'ok') . "\n";
+          $t = trim(preg_replace('~\s+~', ' ', str_replace('&nbsp;', ' ', strip_tags((string)$h))));
+          echo 'Testo: ' . substr($t, 0, 400) . "\n";
+          echo 'HEX inizio: ' . bin2hex(substr($x['body'], 0, 24)) . "\n";
+          try { echo 'Lettura: ' . json_encode(parse_dolina_page(to_utf8($x['body']), $c), JSON_UNESCAPED_UNICODE) . "\n"; }
+          catch (Throwable $e) { echo 'Lettura FALLITA: ' . $e->getMessage() . "\n"; }
+        }
+      }
       if ($_GET['debug'] === 'cache') {
         // Diagnostica copia salvata: quanto è vecchia e se contiene le sezioni nuove
         $f = __DIR__ . '/weather-cache.json';
