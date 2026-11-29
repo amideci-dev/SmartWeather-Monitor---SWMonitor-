@@ -3,7 +3,7 @@ import { DEFAULT_THRESHOLDS } from '@/lib/snowmaking';
 
 const fmt = (n: number) => String(n).replace('.', ',').replace('-', '−');
 
-/** Domande frequenti su bulbo umido, soglie e produzione di neve (fonti: TechnoAlpin, MeteoSki, AINEVA). */
+/** Domande frequenti su bulbo umido, soglie e produzione di neve (fonti: TechnoAlpin, MeteoSki, AINEVA, MeteoSvizzera). */
 export function SnowmakingFaq() {
   const t = DEFAULT_THRESHOLDS;
   return (
@@ -48,6 +48,33 @@ export function SnowmakingFaq() {
               Il limite di {fmt(t.limit)} °C è quello da cui partono i generatori TechnoAlpin. Altre fonti indicano come marginale la fascia tra −2 e −3 °C,
               e con alcuni modelli (per esempio quelli a lancia) si produce meno a parità di temperatura. Sono valori indicativi: per i vostri cannoni valgono quelli del costruttore.
               Puoi cambiarli dal pulsante «Soglie».
+            </p>
+          </AccordionContent>
+        </AccordionItem>
+
+        <AccordionItem value="limite">
+          <AccordionTrigger className="text-left text-sm">Perché proprio −2,5 °C di bulbo umido?</AccordionTrigger>
+          <AccordionContent className="space-y-2 text-[13px] text-muted-foreground">
+            <p>
+              È il valore sotto il quale la produzione diventa possibile secondo TechnoAlpin e anche secondo MeteoSvizzera. Traducendolo in temperatura dell'aria
+              si ottiene una curva: più l'aria è secca, più la temperatura massima sale (con umidità bassa si può produrre anche sopra lo zero), più è umida,
+              più deve scendere.
+            </p>
+            <p>
+              Un aiuto in più: le goccioline congelate, evaporando, raffreddano l'aria intorno e favoriscono il processo. Per questo l'aria secca rende bene.
+            </p>
+          </AccordionContent>
+        </AccordionItem>
+
+        <AccordionItem value="autunno">
+          <AccordionTrigger className="text-left text-sm">Perché in autunno mite non si riesce a produrre neanche in quota?</AccordionTrigger>
+          <AccordionContent className="space-y-2 text-[13px] text-muted-foreground">
+            <p>
+              Le masse d'aria marittime e umide, con fronti caldi in successione, tengono alto il bulbo umido anche quando la temperatura sembra accettabile.
+              Nell'ottobre 2024 MeteoSvizzera ha osservato che, a parte pochi giorni, serviva salire oltre i 3.500 m per trovare condizioni utili.
+            </p>
+            <p>
+              Una strategia studiata per ridurre il problema è la conservazione della neve: si copre in primavera quella accumulata e la si riusa in autunno per avviare le piste.
             </p>
           </AccordionContent>
         </AccordionItem>
