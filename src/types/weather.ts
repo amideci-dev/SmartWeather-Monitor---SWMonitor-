@@ -66,6 +66,7 @@ export interface WindData {
   beaufortDescription: string;
   windChill: number | null;
   feelsLike: number | null;
+  updatedAt?: string | null;
   averages: {
     min10: number;
     min15: number;

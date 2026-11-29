@@ -485,6 +485,48 @@ async function fetchRosetta(id: string) {
   }
 }
 
+// ─── Widget vento PrimieroMeteo (9meteo_vento.php, più aggiornato della pagina principale) ───
+const WIND_WIDGETS: Record<string, string> = {
+  colbricon: 'https://www.primierometeo.it/colbricon/9meteo_vento.php',
+  passorolle: 'https://www.primierometeo.it/passorolle/9meteo_vento.php',
+  paradiso: 'https://www.primierometeo.it/paradiso/9meteo_vento_.php',
+  puntaces: 'https://www.primierometeo.it/puntaces/9meteo_vento.php',
+};
+
+function parseWindWidget(html: string) {
+  const t = html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  const w = t.match(/([\d.]+)\s+direzione\s+([A-Z]{1,3})\s+(.+?)\s*-\s*Beaufort:\s*(\d+)/);
+  if (!w) return null;
+  const d = t.match(/Agg\.\s*(\d{2}\/\d{2}\/\d{4})\s+ore\s+(\d{1,2}:\d{2})/);
+  const n = (re: RegExp) => { const m = t.match(re); return m ? parseFloat(m[1]) : null; };
+  const today = t.match(/oggi\s+([\d.]+)\s*km\/?h\s*\((\d{1,2}:\d{2})\)/i);
+  return {
+    time: d ? `${d[1]} ore ${d[2]}` : null,
+    speed: parseFloat(w[1]), compass: w[2], bfDesc: w[3].trim(), bf: parseInt(w[4]),
+    avg10: n(/10 min\s+([\d.]+)\s*km\/?h/i), avg30: n(/30 min\s+([\d.]+)\s*km\/?h/i), avg60: n(/60 min\s+([\d.]+)\s*km\/?h/i),
+    gustLast: n(/ultim.{1,3}ora\s+([\d.]+)\s*km\/?h/i),
+    gustToday: today ? parseFloat(today[1]) : null, gustTodayTime: today ? today[2] : null,
+  };
+}
+
+// deno-lint-ignore no-explicit-any
+function applyWindWidget(st: any, w: ReturnType<typeof parseWindWidget>) {
+  if (!w || !st?.wind) return st;
+  const wd = st.wind;
+  wd.speed = w.speed;
+  wd.direction = w.compass;
+  wd.directionDegrees = COMPASS_DEG[w.compass] ?? wd.directionDegrees;
+  wd.beaufort = w.bf;
+  wd.beaufortDescription = w.bfDesc;
+  if (w.avg10 !== null) wd.averages.min10 = w.avg10;
+  if (w.avg30 !== null) wd.averages.min30 = w.avg30;
+  if (w.avg60 !== null) wd.averages.min60 = w.avg60;
+  if (w.gustLast !== null) wd.gusts.lastHour = w.gustLast;
+  if (w.gustToday !== null) { wd.gusts.today = w.gustToday; wd.gusts.todayTime = w.gustTodayTime; }
+  wd.updatedAt = w.time;
+  return st;
+}
+
 async function fetchHtmlStation(config: typeof HTML_STATIONS[0]) {
   if (config.id === 'rosetta') return fetchRosetta(config.id);
   try {
@@ -500,7 +542,13 @@ async function fetchHtmlStation(config: typeof HTML_STATIONS[0]) {
     } catch {
       html = new TextDecoder('windows-1252').decode(buf);
     }
-    return parsePrimieroHtml(html, config.id);
+    const st = parsePrimieroHtml(html, config.id);
+    const wu = WIND_WIDGETS[config.id];
+    if (wu) {
+      try { return applyWindWidget(st, parseWindWidget(await curlText(wu, 10))); }
+      catch (e) { console.error(`Wind widget ${config.id}:`, e); }
+    }
+    return st;
   } catch (e) {
     console.error(`Error fetching HTML station ${config.id}:`, e);
     return { id: config.id, unreachable: true, error: String(e) };

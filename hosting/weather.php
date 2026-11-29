@@ -624,6 +624,43 @@ function parse_dolina_page(string $html, array $cfg): array {
   ];
 }
 
+// ─── Widget vento PrimieroMeteo (9meteo_vento.php, più aggiornato della pagina principale) ───
+const WIND_WIDGETS = [
+  'colbricon' => 'https://www.primierometeo.it/colbricon/9meteo_vento.php',
+  'passorolle' => 'https://www.primierometeo.it/passorolle/9meteo_vento.php',
+  'paradiso' => 'https://www.primierometeo.it/paradiso/9meteo_vento_.php',
+  'puntaces' => 'https://www.primierometeo.it/puntaces/9meteo_vento.php',
+];
+
+function parse_wind_widget(string $html): ?array {
+  $html = preg_replace('~<style.*?</style>~is', ' ', $html);
+  $t = trim(preg_replace('~\s+~u', ' ', str_replace('&nbsp;', ' ', preg_replace('~<[^>]*>~', ' ', $html))));
+  if (!preg_match('~([\d.]+)\s+direzione\s+([A-Z]{1,3})\s+(.+?)\s*-\s*Beaufort:\s*(\d+)~u', $t, $w)) return null;
+  $d = firstMatch('~Agg\.\s*(\d{2}/\d{2}/\d{4})\s+ore\s+(\d{1,2}:\d{2})~u', $t);
+  $n = fn(string $re) => ($m = firstMatch($re, $t)) ? (float)$m[1] : null;
+  $today = firstMatch('~oggi\s+([\d.]+)\s*km/?h\s*\((\d{1,2}:\d{2})\)~iu', $t);
+  return [
+    'time' => $d ? $d[1] . ' ore ' . $d[2] : null,
+    'speed' => (float)$w[1], 'compass' => $w[2], 'bfDesc' => trim($w[3]), 'bf' => (int)$w[4],
+    'avg10' => $n('~10 min\s+([\d.]+)\s*km/?h~iu'), 'avg30' => $n('~30 min\s+([\d.]+)\s*km/?h~iu'), 'avg60' => $n('~60 min\s+([\d.]+)\s*km/?h~iu'),
+    'gustLast' => $n('~ultim.{1,3}ora\s+([\d.]+)\s*km/?h~iu'),
+    'gustToday' => $today ? (float)$today[1] : null, 'gustTodayTime' => $today ? $today[2] : null,
+  ];
+}
+
+function apply_wind_widget(array $st, ?array $w): array {
+  if (!$w || empty($st['wind'])) return $st;
+  $wd = &$st['wind'];
+  $wd['speed'] = $w['speed'];
+  $wd['direction'] = $w['compass']; $wd['directionDegrees'] = COMPASS_DEG[$w['compass']] ?? $wd['directionDegrees'];
+  $wd['beaufort'] = $w['bf']; $wd['beaufortDescription'] = $w['bfDesc'];
+  foreach (['avg10' => 'min10', 'avg30' => 'min30', 'avg60' => 'min60'] as $from => $to) if ($w[$from] !== null) $wd['averages'][$to] = $w[$from];
+  if ($w['gustLast'] !== null) $wd['gusts']['lastHour'] = $w['gustLast'];
+  if ($w['gustToday'] !== null) { $wd['gusts']['today'] = $w['gustToday']; $wd['gusts']['todayTime'] = $w['gustTodayTime']; }
+  $wd['updatedAt'] = $w['time'];
+  return $st;
+}
+
 // ─── Raccolta ───
 function collect(): array {
   @set_time_limit(90);
@@ -639,6 +676,7 @@ function collect(): array {
   $urls['alert'] = ALERT_PAGE;
   foreach (LOCAL_FORECASTS as $c) $urls['fc:' . $c['id']] = 'https://meteo.report/var/data/forecasts/' . $c['file'] . '.json';
   foreach (DOLINE_SITES as $c) $urls['dl:' . $c['id']] = 'https://doline.meteotriveneto.it/decentlabscript/' . $c['slug'] . '.php';
+  foreach (WIND_WIDGETS as $id => $u) $urls['wd:' . $id] = $u;
   if (WU_API_KEY !== '') $urls['wu'] = 'https://api.weather.com/v2/pws/observations/current?stationId=' . urlencode(WU_STATION_ID) . '&format=json&units=m&apiKey=' . urlencode(WU_API_KEY);
 
   $r = fetch_all($urls);
@@ -650,7 +688,11 @@ function collect(): array {
   foreach (HTML_STATIONS as $c) {
     $html[] = $safe($c['id'], function () use ($c, $r) {
       if ($c['id'] === 'rosetta') return parse_rosetta(to_utf8(body_of($r['wx'])), to_utf8(body_of($r['wx4'])), 'rosetta');
-      return parse_primiero(to_utf8(body_of($r['html:' . $c['id']])), $c['id']);
+      $st = parse_primiero(to_utf8(body_of($r['html:' . $c['id']])), $c['id']);
+      if (isset($r['wd:' . $c['id']])) {
+        try { $st = apply_wind_widget($st, parse_wind_widget(to_utf8(body_of($r['wd:' . $c['id']])))); } catch (Throwable $e) { /* resta il dato della pagina principale */ }
+      }
+      return $st;
     });
   }
   $xml = [];
