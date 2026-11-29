@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Map, Maximize2, Minimize2, Radar } from 'lucide-react';
+import { Map, Maximize2, Minimize2, Radar, Zap } from 'lucide-react';
+import { LightningMap } from './LightningMap';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { mockStations, mockHydrometers } from '@/data/mockStations';
@@ -200,6 +201,10 @@ export function MapSidebar({ expanded, onToggleExpand, onSelectStation }: MapSid
               <Radar className="h-3.5 w-3.5" />
               Radar
             </TabsTrigger>
+            <TabsTrigger value="fulmini" className="text-xs gap-1 px-3 py-1">
+              <Zap className="h-3.5 w-3.5" />
+              Fulmini
+            </TabsTrigger>
           </TabsList>
         </Tabs>
         <Button
@@ -232,6 +237,13 @@ export function MapSidebar({ expanded, onToggleExpand, onSelectStation }: MapSid
             title="Windy Radar"
             allow="fullscreen"
           />
+        </div>
+      )}
+
+      {/* Fulmini (Blitzortung.org, incorporamento ufficiale) */}
+      {activeTab === 'fulmini' && (
+        <div className="flex-1 min-h-0">
+          <LightningMap />
         </div>
       )}
     </div>

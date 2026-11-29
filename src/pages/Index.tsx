@@ -38,6 +38,7 @@ import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { InstallPrompt } from '@/components/layout/InstallPrompt';
 import { SnowmakingCard } from '@/components/dashboard/SnowmakingCard';
 import { DolineSection } from '@/components/dashboard/DolineSection';
+import { LightningMap } from '@/components/dashboard/LightningMap';
 import { AvalancheCard } from '@/components/dashboard/AvalancheCard';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { usePreferences, isDark } from '@/lib/preferences';
@@ -66,7 +67,7 @@ const Index = () => {
   const [activeStation, setActiveStation] = useState<string | null>(null);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [mobileMapOpen, setMobileMapOpen] = useState(false);
-  const [mobileMapTab, setMobileMapTab] = useState<'mappa' | 'radar'>('mappa');
+  const [mobileMapTab, setMobileMapTab] = useState<'mappa' | 'radar' | 'fulmini'>('mappa');
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [showAllSections, setShowAllSections] = useState(false);
   const { prefs } = usePreferences();
@@ -453,6 +454,12 @@ const Index = () => {
             >
               📡 Radar
             </button>
+            <button
+              onClick={() => setMobileMapTab('fulmini')}
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${mobileMapTab === 'fulmini' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground'}`}
+            >
+              ⚡ Fulmini
+            </button>
           </div>
           <div className="w-16" />
         </div>
@@ -467,6 +474,8 @@ const Index = () => {
                 setMobileMapOpen(false);
               }}
             />
+          ) : mobileMapTab === 'fulmini' ? (
+            <LightningMap />
           ) : (
             <iframe
               className="h-full w-full border-0"
