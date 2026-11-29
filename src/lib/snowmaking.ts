@@ -8,7 +8,11 @@ export interface SnowmakingThresholds {
   limit: number; // sotto: al limite; sopra: non si produce
 }
 
-export const DEFAULT_THRESHOLDS: SnowmakingThresholds = { optimal: -7, good: -4, limit: -2 };
+/** Soglie di partenza: ottimo ≤ −5, buono fino a −3, al limite fino a −2, sopra non si produce (indicazioni MeteoSki/AINEVA). */
+export const DEFAULT_THRESHOLDS: SnowmakingThresholds = { optimal: -5, good: -3, limit: -2 };
+
+/** Valori provvisori usati in precedenza: se un dispositivo li ha salvati senza modificarli, passa ai nuovi. */
+export const OLD_DEFAULT_THRESHOLDS: SnowmakingThresholds = { optimal: -7, good: -4, limit: -2 };
 
 export type SnowmakingLevel = 'optimal' | 'good' | 'limit' | 'no';
 
@@ -20,9 +24,9 @@ export const LEVEL_LABEL: Record<SnowmakingLevel, string> = {
 };
 
 export function classifyWetBulb(wb: number, t: SnowmakingThresholds): SnowmakingLevel {
-  if (wb < t.optimal) return 'optimal';
-  if (wb < t.good) return 'good';
-  if (wb < t.limit) return 'limit';
+  if (wb <= t.optimal) return 'optimal';
+  if (wb <= t.good) return 'good';
+  if (wb <= t.limit) return 'limit';
   return 'no';
 }
 

@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { ProfileId, PROFILES } from './profiles';
-import { DEFAULT_THRESHOLDS, SnowmakingThresholds, sanitizeThresholds } from './snowmaking';
+import { DEFAULT_THRESHOLDS, OLD_DEFAULT_THRESHOLDS, SnowmakingThresholds, sanitizeThresholds } from './snowmaking';
 
 export type ThemeMode = 'chiaro' | 'scuro' | 'auto';
 
@@ -13,6 +13,10 @@ export interface Preferences {
 const KEY = 'swm-preferences-v1';
 const DEFAULTS: Preferences = { profile: 'nessuno', theme: 'chiaro', thresholds: DEFAULT_THRESHOLDS };
 
+function isOldDefault(t: Partial<SnowmakingThresholds> | undefined): boolean {
+  return !!t && t.optimal === OLD_DEFAULT_THRESHOLDS.optimal && t.good === OLD_DEFAULT_THRESHOLDS.good && t.limit === OLD_DEFAULT_THRESHOLDS.limit;
+}
+
 function read(): Preferences {
   try {
     const raw = localStorage.getItem(KEY);
@@ -21,7 +25,7 @@ function read(): Preferences {
     return {
       profile: PROFILES.some((x) => x.id === p.profile) ? (p.profile as ProfileId) : DEFAULTS.profile,
       theme: p.theme === 'scuro' || p.theme === 'auto' ? p.theme : 'chiaro',
-      thresholds: sanitizeThresholds(p.thresholds),
+      thresholds: isOldDefault(p.thresholds) ? DEFAULT_THRESHOLDS : sanitizeThresholds(p.thresholds),
     };
   } catch {
     return DEFAULTS; // storage non disponibile o dati corrotti

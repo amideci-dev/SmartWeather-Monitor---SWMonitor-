@@ -21,9 +21,9 @@ const LEVEL_STYLE: Record<SnowmakingLevel, string> = {
 function ThresholdsDialog() {
   const { prefs, setThresholds, resetThresholds } = usePreferences();
   const fields: { key: 'optimal' | 'good' | 'limit'; label: string; hint: string }[] = [
-    { key: 'optimal', label: 'Ottimo sotto', hint: 'neve di qualità, produzione piena' },
-    { key: 'good', label: 'Buono sotto', hint: 'si lavora bene' },
-    { key: 'limit', label: 'Avvio sotto', hint: 'oltre questo valore non si produce' },
+    { key: 'optimal', label: 'Ottimo fino a', hint: 'neve secca e densa, resa massima' },
+    { key: 'good', label: 'Buono fino a', hint: 'neve di qualità accettabile' },
+    { key: 'limit', label: 'Al limite fino a', hint: 'oltre non si produce' },
   ];
   return (
     <Dialog>
@@ -35,7 +35,7 @@ function ThresholdsDialog() {
       <DialogContent className="max-w-sm">
         <DialogHeader><DialogTitle>Soglie del bulbo umido</DialogTitle></DialogHeader>
         <p className="text-xs text-muted-foreground">
-          Valori indicativi in °C: ogni impianto e ogni cannone hanno i propri limiti. Le soglie restano salvate su questo dispositivo.
+          Valori indicativi in °C di bulbo umido, tratti da indicazioni tecniche (MeteoSki, AINEVA): ogni impianto e ogni cannone hanno i propri limiti. Le soglie restano salvate su questo dispositivo.
         </p>
         <div className="space-y-3">
           {fields.map(({ key, label, hint }) => (
