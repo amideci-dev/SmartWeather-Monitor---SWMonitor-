@@ -33,10 +33,18 @@ import { useLiveWeatherData } from '@/hooks/useLiveWeatherData';
 import { mergeStationsWithLiveData, mergeHydrometersWithLiveData, mergeSnowWithLiveData } from '@/lib/mergeData';
 import { ForecastDashboard } from '@/components/forecast/ForecastDashboard';
 import { SiteFooter } from '@/components/layout/SiteFooter';
+import { ProfileMenu } from '@/components/layout/ProfileMenu';
+import { ProfileSettings } from '@/components/layout/ProfileSettings';
+import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
+import { SnowmakingCard } from '@/components/dashboard/SnowmakingCard';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { usePreferences, isDark } from '@/lib/preferences';
+import { DEFAULT_SECTION_ORDER, getProfile, SectionId } from '@/lib/profiles';
 
 type DashboardView = 'situazione' | 'previsioni';
 
-const SECTION_NAV_ITEMS = [
+const SECTION_NAV_ITEMS: { id: SectionId; label: string; icon: string }[] = [
+  { id: 'innevamento', label: 'Innevamento', icon: '🎿' },
   { id: 'riepilogo', label: 'Stazioni', icon: '📊' },
   { id: 'webcams', label: 'Webcams', icon: '📷' },
   { id: 'idrometri', label: 'Idrometri', icon: '🌊' },
@@ -57,6 +65,36 @@ const Index = () => {
   const [mapExpanded, setMapExpanded] = useState(false);
   const [mobileMapOpen, setMobileMapOpen] = useState(false);
   const [mobileMapTab, setMobileMapTab] = useState<'mappa' | 'radar'>('mappa');
+  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
+  const [showAllSections, setShowAllSections] = useState(false);
+  const { prefs } = usePreferences();
+  const profile = getProfile(prefs.profile);
+
+  // Tema: classe "dark" sull'elemento radice (la modalità "auto" segue il sistema)
+  useEffect(() => {
+    const apply = () => document.documentElement.classList.toggle('dark', isDark(prefs.theme));
+    apply();
+    if (prefs.theme !== 'auto') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [prefs.theme]);
+
+  // Cambiando profilo si torna alla vista del profilo
+  useEffect(() => { setShowAllSections(false); }, [prefs.profile]);
+
+  // Sezioni visibili e ordine: profilo "nessuno" (o "mostra tutto") = come sempre
+  const profileHidesSomething = profile.sections.length > 0;
+  const useProfileLayout = profileHidesSomething && !showAllSections;
+  const sectionOrder: SectionId[] = useProfileLayout
+    ? profile.sections
+    : profile.sections.includes('innevamento')
+      ? ['innevamento', ...DEFAULT_SECTION_ORDER]
+      : DEFAULT_SECTION_ORDER;
+  const sec = (id: SectionId) => {
+    const idx = sectionOrder.indexOf(id);
+    return { hidden: idx === -1, order: (idx === -1 ? 99 : idx) * 10 };
+  };
 
   // Fetch live data
   const { data: liveData, isLoading: isLiveLoading } = useLiveWeatherData();
@@ -75,6 +113,12 @@ const Index = () => {
   const snowStations = useMemo(
     () => mergeSnowWithLiveData(liveData?.snowStations),
     [liveData]
+  );
+
+  // Stazioni del profilo (nell'ordine del profilo), usate dalla scheda Innevamento
+  const pisteStations = useMemo(
+    () => profile.stations.map((id) => stations.find((st) => st.id === id)).filter((st): st is NonNullable<typeof st> => !!st),
+    [stations, profile],
   );
 
   // Gli avvisi nascono solo da misure reali: le stazioni senza dati o non raggiungibili mostrano valori
@@ -116,11 +160,13 @@ const Index = () => {
         <div className="flex h-14 items-center gap-3 px-4">
           <img src="/logo-mark.svg" alt="SWMonitor" className="h-9 w-9" />
           <h1 className="text-lg font-extrabold tracking-tight">
-            <span className="text-primary">S</span>mart <span className="text-primary">W</span>eather <span className="text-primary">M</span>onitor
+            <span className="sm:hidden"><span className="text-primary">SW</span>Monitor</span>
+            <span className="hidden sm:inline"><span className="text-primary">S</span>mart <span className="text-primary">W</span>eather <span className="text-primary">M</span>onitor</span>
           </h1>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <InstallButton />
+            <ProfileMenu />
             <AlertBadge alert={liveData?.alert} loading={isLiveLoading} />
             <AlertsBell alerts={allAlerts} onSelectStation={handleSelectStation} />
             <button
@@ -143,7 +189,7 @@ const Index = () => {
       </header>
 
       {/* Primary dashboard views */}
-      <div className="shrink-0 border-b bg-card px-4 py-2">
+      <div className="hidden shrink-0 border-b bg-card px-4 py-2 md:block">
         <Tabs
           value={activeView}
           onValueChange={(value) => {
@@ -167,7 +213,10 @@ const Index = () => {
       {/* Section navigation — Situazione e Previsioni */}
       <div className="shrink-0 border-b bg-card/60">
         <nav className="flex items-center gap-1 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {(activeView === 'situazione' ? SECTION_NAV_ITEMS : FORECAST_NAV_ITEMS).map((item) => (
+          {(activeView === 'situazione'
+            ? SECTION_NAV_ITEMS.filter((i) => !sec(i.id).hidden).sort((a, b) => sec(a.id).order - sec(b.id).order)
+            : FORECAST_NAV_ITEMS
+          ).map((item) => (
             <button
               key={item.id}
               onClick={() => {
@@ -193,9 +242,20 @@ const Index = () => {
           className="flex-1 overflow-y-auto transition-all duration-300"
           style={{ flexBasis: mapExpanded ? '40%' : '75%' }}
         >
-          <div className="px-4 py-6 space-y-8 max-w-5xl mx-auto">
+          <div className="mx-auto flex max-w-5xl flex-col gap-8 px-4 pb-24 pt-6 md:pb-6">
+            {profileHidesSomething && (
+              <div className="-mb-2 flex items-center gap-2 rounded-lg border bg-primary/5 px-3 py-2 text-xs" style={{ order: -1 }}>
+                <span className="min-w-0 flex-1 truncate">Profilo: <strong>{profile.label}</strong></span>
+                <button
+                  className="shrink-0 font-semibold text-primary hover:underline"
+                  onClick={() => setShowAllSections((v) => !v)}
+                >
+                  {showAllSections ? 'Torna al profilo' : 'Mostra tutto'}
+                </button>
+              </div>
+            )}
             {/* ─── Summary Overview ─── */}
-            <section id="riepilogo">
+            <section id="riepilogo" className={sec('riepilogo').hidden ? 'hidden' : undefined} style={{ order: sec('riepilogo').order }}>
               <div className="flex items-center gap-2 mb-4">
                 <LayoutGrid className="h-5 w-5 text-primary" />
                 <h2 className="text-lg font-bold">Riepilogo Stazioni</h2>
@@ -215,19 +275,23 @@ const Index = () => {
               </div>
 
               {!activeStation && (
-                <StationsSummary stations={stations} onSelectStation={handleSelectStation} />
+                <StationsSummary
+                  stations={stations}
+                  onSelectStation={handleSelectStation}
+                  highlightIds={useProfileLayout ? profile.stations : []}
+                />
               )}
             </section>
 
             {/* ─── Webcams (collapsible, only on summary) ─── */}
             {!activeStation && (
-              <div id="webcams">
+              <div id="webcams" className={sec('webcams').hidden ? 'hidden' : undefined} style={{ order: sec('webcams').order }}>
                 <WebcamsSection onSelectStation={handleSelectStation} />
               </div>
             )}
 
             {station && (
-              <section>
+              <section style={{ order: sec('riepilogo').order + 1 }}>
                 <div className="flex items-center gap-2 mb-4">
                   <Mountain className="h-5 w-5 text-primary" />
                   <h2 className="text-lg font-bold">Dettaglio Stazione</h2>
@@ -295,8 +359,15 @@ const Index = () => {
               </section>
             )}
 
+            {/* ─── Innevamento programmato (profilo Piste) ─── */}
+            {!sec('innevamento').hidden && (
+              <section id="innevamento" style={{ order: sec('innevamento').order }}>
+                <SnowmakingCard stations={pisteStations} onSelectStation={handleSelectStation} />
+              </section>
+            )}
+
             {/* ─── Hydrometers ─── */}
-            <section id="idrometri">
+            <section id="idrometri" className={sec('idrometri').hidden ? 'hidden' : undefined} style={{ order: sec('idrometri').order }}>
               <div className="flex items-center gap-2 mb-4">
                 <Waves className="h-5 w-5 text-info" />
                 <h2 className="text-lg font-bold">Idrometri</h2>
@@ -313,7 +384,7 @@ const Index = () => {
             </section>
 
             {/* ─── Snow / Nivometers ─── */}
-            <section id="neve">
+            <section id="neve" className={sec('neve').hidden ? 'hidden' : undefined} style={{ order: sec('neve').order }}>
               <div className="flex items-center gap-2 mb-4">
                 <Snowflake className="h-5 w-5 text-info" />
                 <h2 className="text-lg font-bold">Nivometri e Campi Neve</h2>
@@ -391,25 +462,29 @@ const Index = () => {
           </div>
         </div>
 
-        {/* Mobile map open label */}
-        {!mobileMapOpen && (
-          <button
-            onClick={() => setMobileMapOpen(true)}
-            className="fixed right-0 top-1/2 -translate-y-1/2 z-[150] md:hidden bg-primary text-primary-foreground px-1.5 py-3 rounded-l-lg shadow-lg text-[10px] font-bold flex flex-col items-center gap-2"
-            style={{ writingMode: 'vertical-rl' }}
-          >
-            <span>🗺️ Mappa</span>
-            <span className="border-t border-primary-foreground/30 pt-1">📡 Radar</span>
-          </button>
-        )}
       </div>
       ) : (
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto pb-16 md:pb-0">
           <ForecastDashboard snowStations={snowStations} localForecasts={liveData?.localForecasts} localLoading={isLiveLoading} />
         </main>
       )}
 
       <SiteFooter />
+      <div className="h-14 shrink-0 md:hidden" aria-hidden />
+
+      <MobileBottomNav
+        activeView={activeView}
+        onView={(v) => { setActiveView(v); setMobileMapOpen(false); }}
+        onMap={() => setMobileMapOpen(true)}
+        onProfile={() => setProfileSheetOpen(true)}
+      />
+
+      <Sheet open={profileSheetOpen} onOpenChange={setProfileSheetOpen}>
+        <SheetContent side="bottom" className="z-[400] max-h-[85vh] overflow-y-auto rounded-t-2xl">
+          <SheetHeader><SheetTitle>Profilo e aspetto</SheetTitle></SheetHeader>
+          <div className="pt-4"><ProfileSettings onDone={() => setProfileSheetOpen(false)} /></div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 };

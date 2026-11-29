@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Thermometer, Wind, Droplets, Gauge, Mountain, ArrowRight, Sun, X, AlertTriangle } from 'lucide-react';
+import { Thermometer, Wind, Droplets, Gauge, Mountain, ArrowRight, Sun, X, AlertTriangle, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { WeatherStation } from '@/types/weather';
 
 // Show wind if station has a wind URL, is WunderGround, or has hasWindSensor flag
@@ -11,13 +12,48 @@ const hasWind = (station: { urls: { wind?: string }; source: string; hasWindSens
 interface StationsSummaryProps {
   stations: WeatherStation[];
   onSelectStation: (id: string) => void;
+  /** Stazioni in evidenza (profilo): le altre vanno sotto "Altre stazioni". Vuoto = tutte. */
+  highlightIds?: string[];
 }
 
-export function StationsSummary({ stations, onSelectStation }: StationsSummaryProps) {
+/** Riga compatta per il telefono: nome, quota, temperatura, umidità, vento. */
+function CompactRow({ s, onSelect }: { s: WeatherStation; onSelect: (id: string) => void }) {
+  const bad = s.unreachable || s.noData;
+  return (
+    <button
+      onClick={() => onSelect(s.id)}
+      className="flex w-full items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-left active:scale-[0.99]"
+    >
+      <span className="text-lg">{s.weather.conditionIcon}</span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-bold">{s.name}</p>
+        <p className="text-[11px] text-muted-foreground">
+          {bad ? (
+            <span className="text-warning">{s.noData ? 'Nessun dato' : 'Non raggiungibile'}</span>
+          ) : (
+            <>
+              {s.altitude} m · {s.weather.humidity > 0 ? `${s.weather.humidity}%` : '—'}
+              {hasWind(s) && <> · {s.wind.speed} km/h ({s.weather.dailyExtremes.maxGust})</>}
+            </>
+          )}
+        </p>
+      </div>
+      <p className={`font-mono text-2xl font-bold leading-none ${bad ? 'text-muted-foreground' : ''}`}>
+        {bad ? '—' : `${s.weather.temperature.toFixed(1)}°`}
+      </p>
+    </button>
+  );
+}
+
+function StationsGrid({ stations, onSelectStation }: { stations: WeatherStation[]; onSelectStation: (id: string) => void }) {
   const [dismissedWarnings, setDismissedWarnings] = useState<Set<string>>(new Set());
 
   return (
-    <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+    <>
+      <div className="space-y-2 sm:hidden">
+        {stations.map((s) => <CompactRow key={s.id} s={s} onSelect={onSelectStation} />)}
+      </div>
+      <div className="hidden gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-3">
       {stations.map((s) => {
         const trendArrow =
           s.weather.temperatureTrend === 'rising'
@@ -160,6 +196,34 @@ export function StationsSummary({ stations, onSelectStation }: StationsSummaryPr
           </Card>
         );
       })}
+      </div>
+    </>
+  );
+}
+
+export function StationsSummary({ stations, onSelectStation, highlightIds = [] }: StationsSummaryProps) {
+  const [othersOpen, setOthersOpen] = useState(false);
+  const primary = highlightIds.length
+    ? highlightIds.map((id) => stations.find((s) => s.id === id)).filter((s): s is WeatherStation => !!s)
+    : stations;
+  const others = highlightIds.length ? stations.filter((s) => !highlightIds.includes(s.id)) : [];
+
+  return (
+    <div className="space-y-4">
+      <StationsGrid stations={primary} onSelectStation={onSelectStation} />
+      {others.length > 0 && (
+        <Collapsible open={othersOpen} onOpenChange={setOthersOpen}>
+          <CollapsibleTrigger asChild>
+            <Button variant="outline" size="sm" className="w-full gap-2 text-xs">
+              Altre stazioni ({others.length})
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${othersOpen ? 'rotate-180' : ''}`} />
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-3">
+            <StationsGrid stations={others} onSelectStation={onSelectStation} />
+          </CollapsibleContent>
+        </Collapsible>
+      )}
     </div>
   );
 }
