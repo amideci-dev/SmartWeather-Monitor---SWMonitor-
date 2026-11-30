@@ -32,6 +32,11 @@ const SOURCES: { name: string; url: string; what: string }[] = [
     what: 'Radar meteorologico nazionale, mostrato come livelli sulla mappa (intensità di precipitazione, accumuli, massimo di riflettività). Dati con licenza CC BY-SA 4.0.',
   },
   {
+    name: 'ARPAV Veneto',
+    url: 'https://www.arpa.veneto.it',
+    what: 'Stazione nivologica delle Pale di San Martino (2580 m, Taibon Agordino): temperatura, umidità, vento, radiazione solare e altezza della neve. Feed XML in licenza CC BY 4.0, dati non validati.',
+  },
+  {
     name: 'Weather Underground',
     url: 'https://www.wunderground.com',
     what: 'Stazione meteo amatoriale di Via Crode Rosse (rete di stazioni personali).',
