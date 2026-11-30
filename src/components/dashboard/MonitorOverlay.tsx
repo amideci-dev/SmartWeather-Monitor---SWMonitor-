@@ -53,7 +53,7 @@ export function MonitorOverlay({ board, onClose }: { board: Board; onClose: () =
   return createPortal(
     <div
       ref={ref}
-      className={`fixed inset-0 z-[700] flex flex-col bg-background p-[1.6vh] ${showX ? '' : 'cursor-none'}`}
+      className={`fixed inset-0 z-[700] flex flex-col bg-background px-[3vw] py-[3vh] ${showX ? '' : 'cursor-none'}`}
       onPointerMove={poke}
       onPointerDown={poke}
     >
@@ -74,7 +74,7 @@ export function MonitorOverlay({ board, onClose }: { board: Board; onClose: () =
       <button
         onClick={onClose}
         aria-label="Chiudi Visualizzazione Monitor"
-        className={`absolute right-[1.6vh] top-[1.6vh] rounded-full bg-foreground/80 p-2 text-background transition-opacity duration-300 ${showX ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+        className={`absolute right-[1.2vw] top-[1.2vh] rounded-full bg-foreground/80 p-2 text-background transition-opacity duration-300 ${showX ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       >
         <X className="h-5 w-5" />
       </button>

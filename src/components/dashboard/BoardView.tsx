@@ -12,17 +12,17 @@ const FS = {
   mid: { fontSize: 'clamp(0.9rem, 2.6vh, 2rem)' },
 } as const;
 
-function Block({ children, w = 1 }: { children: ReactNode; w?: 1 | 2 }) {
+function Block({ children, w = 1, grid = false }: { children: ReactNode; w?: 1 | 2; grid?: boolean }) {
   return (
-    <div className={`flex min-h-[7rem] min-w-0 flex-col justify-center overflow-hidden rounded-2xl border bg-card p-[1.4vh] md:min-h-0 md:basis-0 ${w === 2 ? 'col-span-2 md:flex-[2]' : 'md:flex-1'}`}>
+    <div className={`flex min-h-[7rem] min-w-0 flex-col justify-center overflow-hidden rounded-2xl border bg-card p-[1.4vh] md:min-h-0 md:basis-0 ${w === 2 ? 'col-span-2' : ''} ${grid ? '' : w === 2 ? 'md:flex-[2]' : 'md:flex-1'}`}>
       {children}
     </div>
   );
 }
 
-function Tile({ title, value, sub }: { title: string; value: string; sub?: string }) {
+function Tile({ title, value, sub, grid }: { title: string; value: string; sub?: string; grid?: boolean }) {
   return (
-    <Block>
+    <Block grid={grid}>
       <p className="truncate font-semibold uppercase tracking-wide text-muted-foreground" style={FS.label}>{title}</p>
       <p className="truncate font-extrabold leading-none tabular-nums" style={FS.value}>{value}</p>
       {sub && <p className="mt-[0.4vh] truncate text-muted-foreground" style={FS.sub}>{sub}</p>}
@@ -40,7 +40,7 @@ function Webcam({ cam }: { cam: NonNullable<Board['webcam']> }) {
   }, [cam.url, cam.refreshMinutes]);
   const src = `${cam.url}${cam.url.includes('?') ? '&' : '?'}t=${bucket}`;
   return (
-    <div className="relative col-span-2 min-h-[12rem] overflow-hidden rounded-2xl border bg-muted md:min-h-0 md:min-w-0 md:flex-[2] md:basis-0">
+    <div className="relative col-span-2 aspect-video overflow-hidden rounded-2xl border bg-muted md:row-span-2 md:aspect-auto md:min-h-0 md:min-w-0">
       {!failed && <img src={src} alt={cam.name} className="absolute inset-0 h-full w-full object-cover" referrerPolicy="no-referrer" onError={() => setFailed(true)} />}
       {failed && <p className="absolute inset-0 flex items-center justify-center text-muted-foreground" style={FS.sub}>Webcam non disponibile</p>}
       <span className="absolute bottom-[1vh] left-[1vh] rounded bg-black/55 px-2 py-0.5 text-white" style={FS.sub}>📷 {cam.name}</span>
@@ -56,7 +56,7 @@ export function BoardView({ board, loading }: { board: Board; loading?: boolean 
   const cam = board.webcam;
 
   const mainBlock = (
-    <Block key="main" w={2}>
+    <Block key="main" w={2} grid={!!cam}>
       {m ? (
         <>
           <div className="flex items-center gap-[2vh]">
@@ -77,7 +77,7 @@ export function BoardView({ board, loading }: { board: Board; loading?: boolean 
   );
 
   const forecastBlock = (
-    <Block key="fc" w={2}>
+    <Block key="fc" w={2} grid={!!cam}>
       <p className="font-semibold uppercase tracking-wide text-muted-foreground" style={FS.label}>Prossime {f?.hours ?? 12} ore</p>
       {f ? (
         <div className="flex items-center gap-[2vh]">
@@ -92,6 +92,19 @@ export function BoardView({ board, loading }: { board: Board; loading?: boolean 
       )}
     </Block>
   );
+
+  if (cam) {
+    // Con la webcam: 3 righe x 4 colonne; la webcam occupa 2 colonne x 2 righe (più alta, taglia meno immagine)
+    return (
+      <div className="grid grid-cols-2 gap-[1.2vh] md:h-full md:min-h-0 md:grid-cols-4 md:grid-rows-3">
+        {mainBlock}
+        <Webcam cam={cam} />
+        {tiles.slice(0, 2).map((t, i) => <Tile key={i} {...t} grid />)}
+        {forecastBlock}
+        {tiles.slice(2, 4).map((t, i) => <Tile key={i + 2} {...t} grid />)}
+      </div>
+    );
+  }
 
   // Ordine dei blocchi e righe: ogni riga contiene al massimo 4 "unità" (i blocchi larghi ne valgono 2) e i blocchi
   // si allargano a riempire la riga, così non restano buchi anche quando mancano dei dati.
