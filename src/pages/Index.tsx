@@ -69,7 +69,9 @@ const FORECAST_NAV_ITEMS = [
 
 const Index = () => {
   const queryClient = useQueryClient();
-  const [activeView, setActiveView] = useState<DashboardView>('situazione');
+  // ?monitor=<località o centralina>: apre direttamente la Visualizzazione Monitor (per TV e totem)
+  const monitorParam = useMemo(() => new URLSearchParams(window.location.search).get('monitor'), []);
+  const [activeView, setActiveView] = useState<DashboardView>(monitorParam ? 'briefing' : 'situazione');
   const [activeStation, setActiveStation] = useState<string | null>(null);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [mobileMapOpen, setMobileMapOpen] = useState(false);
@@ -79,7 +81,7 @@ const Index = () => {
   const [tourOpen, setTourOpen] = useState(false);
   // prima visita: la guida parte da sola, dopo che la pagina si è assestata
   useEffect(() => {
-    if (tourSeen()) return;
+    if (tourSeen() || monitorParam) return;
     const t = setTimeout(() => setTourOpen(true), 1200);
     return () => clearTimeout(t);
   }, []);
@@ -462,7 +464,7 @@ const Index = () => {
 
       </div>
       ) : activeView === 'briefing' ? (
-        <BriefingView stations={stations} hydrometers={hydrometers} snowStations={snowStations} liveOk={!!liveData} loading={isLiveLoading} />
+        <BriefingView stations={stations} hydrometers={hydrometers} snowStations={snowStations} doline={liveData?.doline} liveOk={!!liveData} loading={isLiveLoading} initialMonitor={monitorParam} />
       ) : (
         <main data-tour="forecast" className="flex-1 overflow-y-auto pb-16 md:pb-0">
           <ForecastDashboard snowStations={snowStations} localForecasts={liveData?.localForecasts} localLoading={isLiveLoading} />

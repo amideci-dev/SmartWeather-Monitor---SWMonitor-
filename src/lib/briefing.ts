@@ -4,14 +4,14 @@ import { wetBulbTemperature, pressureFromAltitude } from '@/lib/wetBulb';
 /** Stazione di riferimento per "San Martino" (in ordine di preferenza). */
 export const REFERENCE_STATION_IDS = ['croderosse', 'pradellnasse', 'colverde'];
 /** Punto della previsione: San Martino di Castrozza. */
-export const BRIEFING_POINT = { lat: 46.262074, lng: 11.801482, elevation: 1450, name: 'San Martino di Castrozza' };
+export interface ForecastSpot { id: string; name: string; lat: number; lng: number; elevation: number }
+export const BRIEFING_POINT: ForecastSpot = { id: 'sanmartino', lat: 46.262074, lng: 11.801482, elevation: 1450, name: 'San Martino di Castrozza' };
 export const FORECAST_HOURS = 12;
 
 export interface BriefingHour { time: string; temp: number; precip: number; snowfall: number; code: number }
 
 /** Previsione Open-Meteo per San Martino: dall'ora corrente per le prossime 12 ore. */
-export async function fetchBriefingForecast(signal?: AbortSignal): Promise<BriefingHour[]> {
-  const p = BRIEFING_POINT;
+export async function fetchBriefingForecast(p: ForecastSpot = BRIEFING_POINT, signal?: AbortSignal): Promise<BriefingHour[]> {
   const url = 'https://api.open-meteo.com/v1/forecast'
     + `?latitude=${p.lat}&longitude=${p.lng}&elevation=${p.elevation}`
     + '&hourly=temperature_2m,precipitation,snowfall,weather_code&forecast_days=2&timezone=Europe%2FRome';

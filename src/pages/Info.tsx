@@ -128,6 +128,23 @@ const Info = () => (
       </p>
     </Section>
 
+    <Section title="Briefing e Visualizzazione Monitor">
+      <p>
+        La vista <strong>Briefing</strong> riassume in una sola pagina, senza scorrere, i dati di una scelta a piacere:
+        il riepilogo generale di San Martino, una <strong>località</strong> (Altopiano delle Pale, San Martino paese, Impianti Ces,
+        Passo Rolle, con la media dei dati delle loro centraline) o una <strong>singola centralina</strong>. La previsione a 12 ore
+        è sempre per il luogo scelto e, se c'è una webcam, occupa lo spazio di due blocchi.
+      </p>
+      <ul className="list-disc space-y-1 pl-5">
+        <li><strong>Genera ora</strong> aggiorna i dati; <strong>Storia</strong> crea l'immagine 1080×1920 da condividere sui social.</li>
+        <li><strong>Monitor</strong> passa a schermo intero con una pagina pulita (logo, luogo, ora): adatta a un bancone, una TV o come salvaschermo. Si esce con la X che compare muovendo il mouse o toccando lo schermo, o con Esc. Lo schermo resta acceso finché è aperto, se il dispositivo lo permette.</li>
+        <li>Per una TV o un totem si può aprire il sito direttamente in Monitor aggiungendo <code>?monitor=</code> e il nome: per esempio <code>?monitor=sanmartino</code>, <code>?monitor=pale</code>, <code>?monitor=ces</code>, <code>?monitor=rolle</code> o il nome di una centralina, come <code>?monitor=passorolle</code>.</li>
+      </ul>
+      <p className="text-xs text-muted-foreground">
+        Le tessere mostrano i dati disponibili per quella centralina: se un sensore manca (per esempio la pioggia o la pressione) al suo posto compare un altro dato.
+      </p>
+    </Section>
+
     <Section title="Profilo Protezione civile: eventi estremi">
       <p>
         Scegliendo il profilo <strong>Protezione civile</strong> compare in cima la scheda «Eventi estremi», pensata per

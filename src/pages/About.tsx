@@ -85,6 +85,13 @@ const About = () => (
   >
     <Section title="Il progetto">
       <p>
+        Questo progetto nasce da un'idea molto semplice: avere tutti i dati meteo-idro-nevo-geologici a portata di mano in
+        un'unica dashboard facilmente consultabile. Il territorio dell'alto Primiero ha la fortuna di avere moltissime
+        stazioni di rilevamento, che però sono gestite da una pletora di operatori diversi e di conseguenza sparse e difficili
+        da consultare. Con questa dashboard interattiva non bisogna più perdere ore a consultare decine di siti diversi per
+        avere una visione completa sulle condizioni meteoclimatiche del territorio: tutto è a portata di smartphone.
+      </p>
+      <p>
         Smart Weather Monitor mette in un unico posto le informazioni meteo del territorio di San Martino di Castrozza,
         Passo Rolle e del Primiero: stazioni, vento, pioggia, neve, doline, valanghe, fulmini, radar, torrenti, webcam, previsioni,
         un briefing da condividere e strumenti per l'innevamento programmato e per gli eventi estremi.
