@@ -136,6 +136,10 @@ export interface SnowStation {
   lastUpdate: string;
   currentDepth: number | null; // cm; null se nella stagione non c'è ancora nessun rilievo
   history: SnowFieldReading[]; // last ~30 days from campo neve
+  /** 'nivometro': sensore automatico continuo (es. ARPAV); default campo neve manuale */
+  kind?: 'campo' | 'nivometro';
+  /** serie ravvicinata del nivometro automatico (ultimi ~3 giorni) */
+  series?: { time: string; hs: number }[];
   noData?: boolean;            // true: nessun rilievo da mostrare
   unavailable?: boolean;       // true: fonte non raggiungibile (diverso da "nessun rilievo in stagione")
 }

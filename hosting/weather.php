@@ -25,7 +25,6 @@ const XML_STATIONS = [
   ['id' => 'passorollemt', 'code' => 'T0103', 'hasWind' => true],
   ['id' => 'passovalles', 'code' => 'T0104', 'hasWind' => true],
   ['id' => 'calaita', 'code' => 'T0429', 'hasWind' => false],
-  ['id' => 'fradusta', 'code' => 'T0444', 'hasWind' => false, 'hasSolar' => true],
 ];
 const HTML_STATIONS = [
   ['id' => 'colverde', 'slug' => 'colverde'],
@@ -309,7 +308,15 @@ function parse_arpav_station(string $xml, array $c): array {
   }
   $rad = $lastOf('RADSOL');
   $snow = $lastOf('LIVNEVE');
+  // serie dell'altezza neve per la scheda nivometro: tutte le letture (30 min) e il valore di fine giornata
+  $sn = $s['LIVNEVE'] ?? [];
+  $series = array_map(fn($r) => ['time' => $r['dt']->format('Y-m-d\TH:i'), 'hs' => $r['value']], $sn);
+  $daily = [];
+  foreach ($sn as $r) $daily[$r['dt']->format('Y-m-d')] = $r['value'];
+  $history = []; foreach ($daily as $d => $v) $history[] = ['date' => $d, 'hs' => $v, 'hn' => null];
   return [
+    '_snow' => $sn ? ['id' => 'snow-arpavpale', 'unreachable' => false, 'lastUpdate' => $last['dt']->format('d/m/Y \o\r\e H:i'),
+                      'currentDepth' => end($sn)['value'], 'history' => $history, 'series' => $series] : null,
     'id' => $c['id'], 'unreachable' => false, 'lastUpdate' => $last['dt']->format('d/m/Y \o\r\e H:i'),
     'weather' => [
       'temperature' => $last['value'], 'temperatureTrend' => $tTrend, 'temperatureTrendValue' => $tRate,
@@ -903,11 +910,16 @@ function collect(): array {
   $xml = [];
   foreach (XML_STATIONS as $c) $xml[] = $safe($c['id'], fn() => parse_xml_station(to_utf8(body_of($r['xml:' . $c['id']])), $c));
   foreach (ARPAV_STATIONS as $c) $xml[] = $safe($c['id'], fn() => parse_arpav_station(to_utf8(body_of($r['av:' . $c['id']])), $c));
+  // la scheda nivometro dell'ARPAV si ricava dallo stesso feed
+  $arpavSnow = [];
+  foreach ($xml as &$xs) { if (array_key_exists('_snow', $xs)) { if ($xs['_snow']) $arpavSnow[] = $xs['_snow']; unset($xs['_snow']); } }
+  unset($xs);
   $wu = isset($r['wu'])
     ? $safe('croderosse', fn() => parse_wu(body_of($r['wu'])))
     : ['id' => 'croderosse', 'unreachable' => true, 'error' => 'WU_API_KEY non impostata'];
   $hy = []; foreach (HYDROMETERS as $c) $hy[] = $safe($c['id'], fn() => parse_hydro(body_of($r['hy:' . $c['id']]), $c));
   $sn = []; foreach (SNOW_STATIONS as $c) $sn[] = $safe($c['id'], fn() => parse_snow(body_of($r['sn:' . $c['id']]), $c));
+  foreach ($arpavSnow as $a) $sn[] = $a;
 
   $alert = $safe('alert', fn() => parse_alert_page(to_utf8(body_of($r['alert']))));
   if (!empty($alert['unreachable'])) $alert = ['status' => 'unavailable', 'active' => false, 'level' => null, 'error' => $alert['error'] ?? '', 'sourceUrl' => ALERT_PAGE];

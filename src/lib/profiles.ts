@@ -40,7 +40,7 @@ export const PROFILES: Profile[] = [
     id: 'escursionista',
     label: 'Escursionista',
     description: 'Quota, vento e neve in alta quota, webcam',
-    stations: ['puntaces', 'rosetta', 'arpavpale', 'passorolle', 'paradiso', 'colbricon', 'fradusta', 'passovalles'],
+    stations: ['puntaces', 'rosetta', 'arpavpale', 'passorolle', 'paradiso', 'colbricon', 'passovalles'],
     sections: ['riepilogo', 'neve', 'webcams'],
   },
   {

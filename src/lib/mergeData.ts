@@ -113,6 +113,7 @@ interface LiveSnowData {
   lastUpdate?: string;
   currentDepth?: number;
   history?: { date: string; hs: number; hn: number | null }[];
+  series?: { time: string; hs: number }[];
   error?: string;
 }
 
@@ -137,6 +138,7 @@ export function mergeSnowWithLiveData(
       lastUpdate: live.lastUpdate || '',
       currentDepth: live.currentDepth ?? null,
       history: live.history,
+      series: live.series,
     };
   });
 }

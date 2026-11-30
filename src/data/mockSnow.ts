@@ -2,6 +2,26 @@ import { SnowStation } from '@/types/weather';
 
 export const mockSnowStations: SnowStation[] = [
   {
+    id: 'snow-arpavpale',
+    name: 'Pale di San Martino (ARPAV)',
+    location: 'Altopiano delle Pale / Taibon Agordino',
+    altitude: 2580,
+    lat: 46.279275,
+    lng: 11.88639,
+    linkedStationId: 'arpavpale',
+    kind: 'nivometro',
+    urls: {
+      nivometro: 'https://meteo.arpa.veneto.it/meteo/dati_meteo/xml/0641.xml',
+      campoNeve: 'https://www.arpa.veneto.it/previsioni/it/html/meteo-dati',
+      campoNeveJson: '',
+    },
+    campoNeveCode: 'ARPAV 641',
+    lastUpdate: '',
+    currentDepth: null,
+    history: [],
+    noData: true,
+  },
+  {
     id: 'snow-sanmartino',
     name: 'San Martino di Castrozza',
     location: 'Prà delle Nasse',

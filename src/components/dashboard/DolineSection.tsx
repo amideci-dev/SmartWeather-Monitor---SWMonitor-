@@ -7,6 +7,8 @@ import { DolineData, DolinaSite } from '@/hooks/useLiveWeatherData';
 import { DOLINE_MAP_SITES, DolinaMapSite } from '@/data/dolineSites';
 import { nowRomeNaive } from '@/lib/localForecast';
 import { DolinaInfoCard } from './DolinaInfoCard';
+import { WebcamCard } from './WebcamCard';
+import { allWebcams } from '@/data/mockWebcams';
 
 const fmtT = (v: number) => `${v.toFixed(1).replace('.', ',')}°`;
 
@@ -155,6 +157,17 @@ export function DolineSection({ doline }: { doline?: DolineData }) {
                   Pagina del sensore<ExternalLink className="h-3 w-3" />
                 </a>
               </p>
+
+              {open.webcamId && (() => {
+                const cam = allWebcams.find((c) => c.id === open.webcamId);
+                return cam ? (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold text-muted-foreground">Webcam del rifugio</p>
+                    <WebcamCard webcam={cam} />
+                    <p className="text-[10px] text-muted-foreground">Il rifugio è aperto soprattutto in estate: fuori stagione l'immagine può non aggiornarsi.</p>
+                  </div>
+                ) : null;
+              })()}
 
               <DolinaInfoCard />
             </>

@@ -15,6 +15,13 @@ const vrealcam = (area: string, cam: string) => `https://vrealcam.com/c/${area}/
 /** Webcams linked to weather stations */
 export const stationWebcams: Webcam[] = [
   {
+    id: 'cam-rosetta-rifugio',
+    name: 'Rifugio Rosetta',
+    url: 'https://www.primierometeo.it/rosetta/webcam.php',
+    refreshMinutes: 5,
+    stationId: 'rosetta',
+  },
+  {
     id: 'cam-colverde',
     name: 'Colverde',
     url: vrealcam('san-martino', 'col-verde'),

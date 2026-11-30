@@ -18,7 +18,6 @@ export const STATION_SOURCES: Record<string, StationSourceInfo> = {
   passorollemt: { provider: 'MeteoTrentino (PAT)', detail: 'Stazione ufficiale della Provincia autonoma di Trento (T0103), dato aperto.', url: 'https://www.meteotrentino.it/' },
   passovalles: { provider: 'MeteoTrentino (PAT)', detail: 'Stazione ufficiale della Provincia autonoma di Trento (T0104), dato aperto.', url: 'https://www.meteotrentino.it/' },
   calaita: { provider: 'MeteoTrentino (PAT)', detail: 'Stazione ufficiale della Provincia autonoma di Trento (T0429), dato aperto.', url: 'https://www.meteotrentino.it/' },
-  fradusta: { provider: 'MeteoTrentino (PAT)', detail: 'Stazione ufficiale della Provincia autonoma di Trento (T0444), dato aperto.', url: 'https://www.meteotrentino.it/' },
   arpavpale: { provider: 'ARPAV Veneto', detail: 'Stazione nivologica ARPAV n. 641 (Taibon Agordino), feed XML in licenza CC BY 4.0. Dati non validati, medie su 30 minuti, nessuna raffica.', url: 'https://www.arpa.veneto.it/previsioni/it/html/meteo-dati' },
   croderosse: { provider: 'Weather Underground', detail: 'Stazione personale (IPRIMI4) pubblicata su Weather Underground.', url: 'https://www.wunderground.com/dashboard/pws/IPRIMI4' },
 };

@@ -15,7 +15,6 @@ const XML_STATIONS = [
   { id: 'passorollemt', code: 'T0103', hasWind: true, hasRain: true },
   { id: 'passovalles', code: 'T0104', hasWind: true, hasRain: true },
   { id: 'calaita', code: 'T0429', hasWind: false, hasRain: false },
-  { id: 'fradusta', code: 'T0444', hasWind: false, hasRain: false, hasSolarRadiation: true },
 ];
 
 const HTML_STATIONS = [
@@ -1122,7 +1121,17 @@ async function fetchArpavStation(cfg: typeof ARPAV_STATIONS[0]) {
       };
     }
     const rad = lastOf('RADSOL'), snow = lastOf('LIVNEVE');
+    // serie dell'altezza neve per la scheda nivometro: letture a 30 minuti e valore di fine giornata
+    const sn = s.LIVNEVE ?? [];
+    const daily = new Map<string, number>();
+    sn.forEach((r) => daily.set(r.t.day, r.value));
+    const _snow = sn.length ? {
+      id: 'snow-arpavpale', unreachable: false, lastUpdate: last.t.display, currentDepth: sn[sn.length - 1].value,
+      history: [...daily].map(([date, hs]) => ({ date, hs, hn: null })),
+      series: sn.map((r) => ({ time: `${r.t.day}T${r.t.hhmm}`, hs: r.value })),
+    } : null;
     return {
+      _snow,
       id: cfg.id, unreachable: false, lastUpdate: last.t.display,
       weather: {
         temperature: last.value, temperatureTrend: tTrend, temperatureTrendValue: tRate,
@@ -1153,6 +1162,11 @@ async function collect() {
   for (const station of ARPAV_STATIONS) {
     xmlResults.push(await fetchArpavStation(station));
   }
+  // la scheda nivometro dell'ARPAV si ricava dallo stesso feed
+  const arpavSnow: unknown[] = [];
+  for (const x of xmlResults as Record<string, unknown>[]) {
+    if ('_snow' in x) { if (x._snow) arpavSnow.push(x._snow); delete x._snow; }
+  }
   const [htmlResults, wuResult, hydroResults, snowResults, alertResult, localForecasts, doline, avalanche] = await Promise.all([
     Promise.all(HTML_STATIONS.map(fetchHtmlStation)),
     fetchWunderground(),
@@ -1168,7 +1182,7 @@ async function collect() {
     timestamp: new Date().toISOString(),
     stations: [...htmlResults, ...xmlResults, wuResult],
     hydrometers: hydroResults,
-    snowStations: snowResults,
+    snowStations: [...snowResults, ...arpavSnow],
     alert: alertResult,
     localForecasts,
     doline: { pageUrl: DOLINE_PAGE, sites: doline },

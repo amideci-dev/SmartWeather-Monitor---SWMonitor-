@@ -4,7 +4,7 @@ const SOURCES: { name: string; url: string; what: string }[] = [
   {
     name: 'MeteoTrentino',
     url: 'https://www.meteotrentino.it',
-    what: 'Stazioni di Prà delle Nasse, Passo Rolle, Passo Valles, Lago di Calaita e Ghiacciaio della Fradusta; rilievi dei campi neve di San Martino di Castrozza e Passo Rolle (neve al suolo e neve fresca); alcune webcam.',
+    what: 'Stazioni di Prà delle Nasse, Passo Rolle, Passo Valles e Lago di Calaita; rilievi dei campi neve di San Martino di Castrozza e Passo Rolle (neve al suolo e neve fresca); alcune webcam.',
   },
   {
     name: 'PrimieroMeteo',

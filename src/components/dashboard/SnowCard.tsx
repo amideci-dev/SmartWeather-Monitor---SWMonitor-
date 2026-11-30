@@ -17,7 +17,75 @@ interface SnowCardProps {
   data: SnowStation;
 }
 
+function NivometroCard({ data }: SnowCardProps) {
+  const series = data.series ?? [];
+  const last = series[series.length - 1];
+  const prev = series.find((r) => last && Date.parse(r.time + 'Z') >= Date.parse(last.time + 'Z') - 24 * 3600_000) ?? series[0];
+  const delta = last && prev ? Math.round((last.hs - prev.hs) * 10) / 10 : null;
+  const chart = series.map((r) => ({ t: `${r.time.slice(8, 10)}/${r.time.slice(5, 7)} ${r.time.slice(11, 16)}`, hs: r.hs }));
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Snowflake className="h-4 w-4 text-info" />
+          {data.name}
+          <span className="text-xs text-muted-foreground font-normal">{data.altitude} m</span>
+          <a href={data.urls.nivometro} target="_blank" rel="noopener noreferrer" className="ml-auto text-muted-foreground hover:text-primary transition-colors">
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {data.noData || !last ? (
+          <div className="rounded-xl bg-muted/40 p-6 text-center">
+            <p className="text-lg font-semibold">Dato non disponibile</p>
+            <p className="mt-1 text-xs text-muted-foreground">Non riesco a leggere il nivometro ARPAV in questo momento.</p>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-4">
+              <div className="rounded-xl bg-info/10 p-4 text-center min-w-[100px]">
+                <p className="text-xs font-medium text-muted-foreground mb-1">Nivometro automatico</p>
+                <div className="flex items-center justify-center gap-1.5">
+                  <Mountain className="h-5 w-5 text-info" />
+                  <p className="text-3xl font-black font-mono tracking-tighter text-info">{Math.round(last.hs)}</p>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">cm</p>
+              </div>
+              <div className="flex-1 space-y-1.5 text-sm">
+                {delta !== null && (
+                  <p className="flex items-center gap-1.5 text-muted-foreground">
+                    {delta < 0 ? <TrendingDown className="h-4 w-4 text-warning" /> : delta > 0 ? <TrendingUp className="h-4 w-4 text-success" /> : null}
+                    {delta === 0 ? 'Stabile nelle ultime 24 ore' : `${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(0)} cm nelle ultime 24 ore`}
+                  </p>
+                )}
+                <p className="text-[10px] text-muted-foreground">Ultima lettura: {data.lastUpdate}</p>
+              </div>
+            </div>
+            <div className="rounded-lg bg-muted/30 p-3">
+              <p className="text-xs font-medium text-muted-foreground mb-2">Ultimi giorni (letture ogni 30 minuti)</p>
+              <ResponsiveContainer width="100%" height={160}>
+                <ComposedChart data={chart} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                  <XAxis dataKey="t" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={60} />
+                  <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} unit=" cm" domain={['dataMin - 2', 'dataMax + 2']} />
+                  <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px', fontSize: '12px' }} formatter={(v: number) => [`${v} cm`, 'Neve al suolo']} />
+                  <Area type="monotone" dataKey="hs" stroke="hsl(var(--info))" fill="hsl(var(--info))" fillOpacity={0.15} strokeWidth={2} dot={false} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </>
+        )}
+        <p className="text-[10px] text-muted-foreground">
+          Sensore ARPAV Veneto (stazione n. 641), dati non validati. Le variazioni di pochi centimetri possono essere rumore del sensore, vento o assestamento.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function SnowCard({ data }: SnowCardProps) {
+  if (data.kind === 'nivometro') return <NivometroCard data={data} />;
   if (data.noData) {
     return (
       <Card className="overflow-hidden">
