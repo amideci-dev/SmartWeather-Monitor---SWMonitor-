@@ -161,7 +161,9 @@ export function MapSidebar({ expanded, onToggleExpand, onSelectStation }: MapSid
         <div class="p-2 space-y-1.5">
           <div class="font-bold text-sm">❄️ ${site.name}</div>
           <div class="text-xs text-gray-500">${site.altitude} m · sito freddo (dolina)</div>
-          <a href="#doline" class="text-xs text-blue-600 hover:underline">Vedi i dati →</a>
+          ${site.mapOnly
+            ? '<a href="https://doline.meteotriveneto.it/pale/" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 hover:underline">Sito MeteoTriveneto →</a>'
+            : '<a href="#doline" class="text-xs text-blue-600 hover:underline">Vedi i dati →</a>'}
         </div>
       `);
       L.marker([site.lat, site.lng], { icon }).addTo(map).bindPopup(popup);

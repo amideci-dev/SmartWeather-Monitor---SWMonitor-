@@ -48,7 +48,7 @@ export function DolineSection({ doline }: { doline?: DolineData }) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {DOLINE_MAP_SITES.map((site) => {
+        {DOLINE_MAP_SITES.filter((s) => !s.mapOnly).map((site) => {
           const live = liveOf(site, doline);
           const ok = hasValue(live);
           return (
