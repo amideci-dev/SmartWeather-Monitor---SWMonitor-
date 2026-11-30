@@ -42,6 +42,7 @@ import { LightningMap } from '@/components/dashboard/LightningMap';
 import { AvalancheCard } from '@/components/dashboard/AvalancheCard';
 import { GuidedTour, tourSeen } from '@/components/layout/GuidedTour';
 import { ExtremeEventsCard } from '@/components/dashboard/ExtremeEventsCard';
+import { SnowStrip } from '@/components/dashboard/SnowStrip';
 import { BriefingView } from '@/components/dashboard/BriefingView';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { usePreferences, isDark } from '@/lib/preferences';
@@ -438,11 +439,7 @@ const Index = () => {
                 </span>
               </div>
 
-              <div className="grid gap-6 lg:grid-cols-2">
-                {snowStations.map((s) => (
-                  <SnowCard key={s.id} data={s} />
-                ))}
-              </div>
+              <SnowStrip stations={snowStations} />
             </section>
             {/* Doline: sottosezione subito dopo le stazioni (e il loro dettaglio) */}
             <div style={{ order: sec('riepilogo').hidden ? 450 : sec('riepilogo').order + 2 }}>

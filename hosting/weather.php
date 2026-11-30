@@ -1050,6 +1050,16 @@ if (!defined('SWM_TEST')) {
         foreach ($r as $k => $x) echo str_pad($k, 18) . ' HTTP ' . str_pad((string)$x['code'], 4) . ' ' . str_pad(($x['ms'] ?? '?') . ' ms', 9) . ' ' . strlen($x['body']) . ' byte ' . ($x['err'] ? '| ' . $x['err'] : '') . "\n";
         echo 'Totale ' . round(microtime(true) - $t0, 1) . " s\n";
       }
+      if ($_GET['debug'] === 'arpav') {
+        // Diagnostica ARPAV: cosa riceve l'hosting dal feed XML e come viene letto
+        foreach (ARPAV_STATIONS as $c) {
+          $x = fetch_all(['a' => "https://meteo.arpa.veneto.it/meteo/dati_meteo/xml/{$c['code']}.xml"])['a'];
+          echo "\n=== {$c['id']}  HTTP {$x['code']}  " . strlen($x['body']) . " byte  curl: " . ($x['err'] ?: '-') . "\n";
+          echo 'Inizio: ' . substr(preg_replace('~\s+~', ' ', $x['body']), 0, 300) . "\n";
+          try { $p = parse_arpav_station(to_utf8($x['body']), $c); unset($p['_snow']); echo 'Lettura: ' . json_encode($p, JSON_UNESCAPED_UNICODE) . "\n"; }
+          catch (Throwable $e) { echo 'Lettura FALLITA: ' . $e->getMessage() . "\n"; }
+        }
+      }
       if ($_GET['debug'] === 'snow') {
         // Diagnostica campi neve: risposta grezza della fonte e risultato della lettura
         $season = snow_season();

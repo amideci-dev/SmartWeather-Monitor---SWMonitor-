@@ -136,6 +136,8 @@ export function mergeSnowWithLiveData(
     return {
       ...mock,
       lastUpdate: live.lastUpdate || '',
+      noData: false,
+      unavailable: false,
       currentDepth: live.currentDepth ?? null,
       history: live.history,
       series: live.series,
