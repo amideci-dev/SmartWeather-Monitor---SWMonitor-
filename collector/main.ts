@@ -1052,12 +1052,106 @@ async function fetchAvalanche() {
   return { status: netErr ? 'unavailable' : 'notPublished', regions: [], sourceUrl: AVALANCHE_PAGE };
 }
 
+// ─── ARPAV Veneto (feed XML, stazione nivologica Pale di San Martino) ───
+const ARPAV_STATIONS = [{ id: 'arpavpale', code: '0641' }];
+
+/** L'ARPAV indica l'ora solare (UTC+1) in YYYYMMDDHHMM: convertita in ora locale italiana. */
+function arpavTime(s: string): { ts: number; day: string; hhmm: string; display: string } {
+  const ts = Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(8, 10) - 1, +s.slice(10, 12));
+  const p = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(new Date(ts)).reduce<Record<string, string>>((a, x) => { a[x.type] = x.value; return a; }, {});
+  return {
+    ts, day: `${p.year}-${p.month}-${p.day}`, hhmm: `${p.hour}:${p.minute}`,
+    display: `${p.day}/${p.month}/${p.year} ore ${p.hour}:${p.minute}`,
+  };
+}
+
+function arpavSeries(xml: string) {
+  const out: Record<string, { t: ReturnType<typeof arpavTime>; value: number }[]> = {};
+  for (const b of xml.matchAll(/<SENSORE>([\s\S]*?)<\/SENSORE>/g)) {
+    const type = b[1].match(/<TYPE>([^<]+)<\/TYPE>/)?.[1]?.trim();
+    if (!type) continue;
+    out[type] = [...b[1].matchAll(/<DATI\s+ISTANTE="(\d{12})"\s*>\s*<VM>([^<]*)<\/VM>/g)]
+      .map((m) => ({ t: arpavTime(m[1]), value: Number(m[2]) }))
+      .filter((r) => m_ok(r.value));
+  }
+  return out;
+}
+const m_ok = (v: number) => Number.isFinite(v) && v > -999;
+
+async function fetchArpavStation(cfg: typeof ARPAV_STATIONS[0]) {
+  try {
+    const xml = await curlText(`https://meteo.arpa.veneto.it/meteo/dati_meteo/xml/${cfg.code}.xml`, 15);
+    if (!xml.includes('<SENSORE>')) throw new Error('ARPAV: risposta XML non valida');
+    const s = arpavSeries(xml);
+    const temps = s.TEMP ?? [];
+    if (!temps.length) return { id: cfg.id, unreachable: false, noData: true };
+    const last = temps[temps.length - 1];
+    // dato più vecchio di 6 ore: sensore fermo
+    if (Date.now() - last.t.ts > 6 * 3600_000) return { id: cfg.id, unreachable: false, noData: true };
+    const lastOf = (k: string) => (s[k]?.length ? s[k][s[k].length - 1].value : null);
+    const trend = (v: { t: { ts: number }; value: number }[]): [string, number] => {
+      if (v.length < 2) return ['stable', 0];
+      const a = v[Math.max(0, v.length - 3)], b = v[v.length - 1];
+      const mins = Math.max(30, (b.t.ts - a.t.ts) / 60000);
+      const diff = b.value - a.value;
+      return [diff > 0.2 ? 'rising' : diff < -0.2 ? 'falling' : 'stable', Math.round((Math.abs(diff) / (mins / 60)) * 10) / 10];
+    };
+    const [tTrend, tRate] = trend(temps);
+    const hum = s.UMID ?? [];
+    const [hTrend, hRate] = trend(hum);
+    const today = temps.filter((r) => r.t.day === last.t.day);
+    const lo = today.reduce((a, r) => (r.value < a.value ? r : a), today[0]);
+    const hi = today.reduce((a, r) => (r.value > a.value ? r : a), today[0]);
+    const r1 = (x: number) => Math.round(x * 10) / 10;
+
+    let wind = null;
+    const ws = s.VVENTO ?? [];
+    if (ws.length) {
+      const kmh = ws[ws.length - 1].value * 3.6;
+      const deg = lastOf('DVENTO');
+      const bf = speedToBeaufort(kmh);
+      const two = ws.slice(-2).map((r) => r.value * 3.6);
+      wind = {
+        direction: deg !== null ? degToCompass(deg) : 'N', directionDegrees: deg ?? 0,
+        speed: r1(kmh), beaufort: bf.scale, beaufortDescription: bf.desc, windChill: null, feelsLike: null,
+        // il feed dà medie su 30 minuti e nessuna raffica
+        averages: { min10: r1(kmh), min15: r1(kmh), min30: r1(kmh), min60: r1(two.reduce((a, b) => a + b, 0) / two.length) },
+        gusts: { lastHour: 0, today: 0, todayTime: '—' },
+      };
+    }
+    const rad = lastOf('RADSOL'), snow = lastOf('LIVNEVE');
+    return {
+      id: cfg.id, unreachable: false, lastUpdate: last.t.display,
+      weather: {
+        temperature: last.value, temperatureTrend: tTrend, temperatureTrendValue: tRate,
+        humidity: hum.length ? hum[hum.length - 1].value : 0, humidityTrend: hTrend, humidityTrendValue: hRate,
+        rainIntensity: 0,
+        dailyExtremes: {
+          tempMin: lo.value, tempMinTime: lo.t.hhmm, tempMax: hi.value, tempMaxTime: hi.t.hhmm,
+          maxGust: 0, maxGustTime: '—', dailyRain: 0, maxRainIntensity: 0,
+        },
+        solarRadiation: rad !== null ? Math.round(rad) : null,
+        snowDepth: snow !== null ? Math.round(snow) : null,
+      },
+      wind,
+    };
+  } catch (e) {
+    console.error(`Error fetching ARPAV ${cfg.id}:`, e);
+    return { id: cfg.id, unreachable: true, error: String(e) };
+  }
+}
+
 // ─── Collector con cache ───
 async function collect() {
   // XML stations sequentially (come nell'originale) per non stressare MeteoTrentino
   const xmlResults = [];
   for (const station of XML_STATIONS) {
     xmlResults.push(await fetchXmlStation(station));
+  }
+  for (const station of ARPAV_STATIONS) {
+    xmlResults.push(await fetchArpavStation(station));
   }
   const [htmlResults, wuResult, hydroResults, snowResults, alertResult, localForecasts, doline, avalanche] = await Promise.all([
     Promise.all(HTML_STATIONS.map(fetchHtmlStation)),

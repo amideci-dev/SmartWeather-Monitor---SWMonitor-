@@ -64,6 +64,7 @@ export function mergeStationsWithLiveData(
               ? liveWeather.solarRadiation
               : mock.weather.solarRadiation,
             visibility: liveWeather.visibility !== undefined ? liveWeather.visibility : mock.weather.visibility,
+            snowDepth: liveWeather.snowDepth !== undefined ? liveWeather.snowDepth : mock.weather.snowDepth,
             uvIndex: liveWeather.uvIndex !== undefined ? liveWeather.uvIndex : mock.weather.uvIndex,
           }
         : mock.weather,

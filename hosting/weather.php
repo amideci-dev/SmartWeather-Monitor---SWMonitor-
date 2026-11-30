@@ -242,6 +242,90 @@ function parse_xml_station(string $xml, array $c): array {
   ];
 }
 
+// ─── ARPAV Veneto (feed XML, stazione nivologica Pale di San Martino) ───
+const ARPAV_STATIONS = [['id' => 'arpavpale', 'code' => '0641']];
+
+/** Serie di una grandezza: l'ARPAV indica l'ora solare (UTC+1) in YYYYMMDDHHMM. */
+function arpav_series(string $xml): array {
+  $out = [];
+  preg_match_all('~<SENSORE>(.*?)</SENSORE>~s', $xml, $blocks);
+  foreach ($blocks[1] as $b) {
+    if (!preg_match('~<TYPE>([^<]+)</TYPE>~', $b, $ty)) continue;
+    preg_match_all('~<DATI\s+ISTANTE="(\d{12})"\s*>\s*<VM>([^<]*)</VM>~', $b, $m, PREG_SET_ORDER);
+    $rows = [];
+    foreach ($m as $x) {
+      if (!is_numeric($x[2]) || (float)$x[2] <= -999) continue;
+      $dt = DateTime::createFromFormat('YmdHi', $x[1], new DateTimeZone('Etc/GMT-1'));
+      if (!$dt) continue;
+      $dt->setTimezone(new DateTimeZone('Europe/Rome'));
+      $rows[] = ['dt' => $dt, 'value' => (float)$x[2]];
+    }
+    $out[trim($ty[1])] = $rows;
+  }
+  return $out;
+}
+
+function parse_arpav_station(string $xml, array $c): array {
+  if (!str_contains($xml, '<SENSORE>')) throw new RuntimeException('ARPAV: risposta XML non valida');
+  $s = arpav_series($xml);
+  $temps = $s['TEMP'] ?? [];
+  if (!$temps) return ['id' => $c['id'], 'unreachable' => false, 'noData' => true];
+  $last = end($temps);
+  // dato più vecchio di 6 ore: il sensore è fermo, non mostrare numeri vecchi come attuali
+  if (time() - $last['dt']->getTimestamp() > 6 * 3600) return ['id' => $c['id'], 'unreachable' => false, 'noData' => true];
+  $lastOf = fn(string $t) => !empty($s[$t]) ? end($s[$t])['value'] : null;
+  $trend = function (array $v): array {
+    if (count($v) < 2) return ['stable', 0.0];
+    $a = $v[max(0, count($v) - 3)]['value']; $b = end($v)['value'];
+    $mins = max(30, (end($v)['dt']->getTimestamp() - $v[max(0, count($v) - 3)]['dt']->getTimestamp()) / 60);
+    $diff = $b - $a;
+    return [$diff > 0.2 ? 'rising' : ($diff < -0.2 ? 'falling' : 'stable'), round(abs($diff) / ($mins / 60), 1)];
+  };
+  [$tTrend, $tRate] = $trend($temps);
+  $hum = $s['UMID'] ?? [];
+  [$hTrend, $hRate] = $trend($hum);
+
+  $day = $last['dt']->format('Y-m-d');
+  $today = array_values(array_filter($temps, fn($r) => $r['dt']->format('Y-m-d') === $day));
+  $lo = $hi = $today[0];
+  foreach ($today as $r) { if ($r['value'] < $lo['value']) $lo = $r; if ($r['value'] > $hi['value']) $hi = $r; }
+
+  $wind = null;
+  $ws = $s['VVENTO'] ?? [];
+  if ($ws) {
+    $lw = end($ws);
+    $kmh = $lw['value'] * 3.6;
+    $deg = $lastOf('DVENTO');
+    $bf = speedToBeaufort($kmh);
+    $avg = fn(int $n) => r1(array_sum(array_map(fn($r) => $r['value'] * 3.6, array_slice($ws, -$n))) / count(array_slice($ws, -$n)));
+    $wind = [
+      'direction' => $deg !== null ? degToCompass($deg) : 'N', 'directionDegrees' => $deg ?? 0,
+      'speed' => r1($kmh), 'beaufort' => $bf['scale'], 'beaufortDescription' => $bf['desc'],
+      'windChill' => null, 'feelsLike' => null,
+      // il feed dà medie su 30 minuti e nessuna raffica
+      'averages' => ['min10' => r1($kmh), 'min15' => r1($kmh), 'min30' => r1($kmh), 'min60' => $avg(2)],
+      'gusts' => ['lastHour' => 0, 'today' => 0, 'todayTime' => '—'],
+    ];
+  }
+  $rad = $lastOf('RADSOL');
+  $snow = $lastOf('LIVNEVE');
+  return [
+    'id' => $c['id'], 'unreachable' => false, 'lastUpdate' => $last['dt']->format('d/m/Y \o\r\e H:i'),
+    'weather' => [
+      'temperature' => $last['value'], 'temperatureTrend' => $tTrend, 'temperatureTrendValue' => $tRate,
+      'humidity' => $hum ? end($hum)['value'] : 0, 'humidityTrend' => $hTrend, 'humidityTrendValue' => $hRate,
+      'rainIntensity' => 0,
+      'dailyExtremes' => [
+        'tempMin' => $lo['value'], 'tempMinTime' => $lo['dt']->format('H:i'), 'tempMax' => $hi['value'], 'tempMaxTime' => $hi['dt']->format('H:i'),
+        'maxGust' => 0, 'maxGustTime' => '—', 'dailyRain' => 0, 'maxRainIntensity' => 0,
+      ],
+      'solarRadiation' => $rad !== null ? (int)round($rad) : null,
+      'snowDepth' => $snow !== null ? (int)round($snow) : null,
+    ],
+    'wind' => $wind,
+  ];
+}
+
 // ─── PrimieroMeteo (HTML) ───
 function parse_primiero(string $html, string $id): array {
   $lastUpdate = spanText($html, 'ajaxdate0') ?? '';
@@ -775,6 +859,7 @@ function parse_avalanche(string $json, string $date): ?array {
 function build_urls(): array {
   $urls = [];
   foreach (XML_STATIONS as $c) $urls['xml:' . $c['id']] = "https://dati.meteotrentino.it/service.asmx/ultimiDatiStazione?codice={$c['code']}";
+  foreach (ARPAV_STATIONS as $c) $urls['av:' . $c['id']] = "https://meteo.arpa.veneto.it/meteo/dati_meteo/xml/{$c['code']}.xml";
   foreach (HTML_STATIONS as $c) {
     if ($c['id'] === 'rosetta') { $urls['wx'] = ROSETTA_BASE . '/wx.html'; $urls['wx4'] = ROSETTA_BASE . '/wx4.html'; }
     else $urls['html:' . $c['id']] = "https://www.primierometeo.it/{$c['slug']}/";
@@ -817,6 +902,7 @@ function collect(): array {
   }
   $xml = [];
   foreach (XML_STATIONS as $c) $xml[] = $safe($c['id'], fn() => parse_xml_station(to_utf8(body_of($r['xml:' . $c['id']])), $c));
+  foreach (ARPAV_STATIONS as $c) $xml[] = $safe($c['id'], fn() => parse_arpav_station(to_utf8(body_of($r['av:' . $c['id']])), $c));
   $wu = isset($r['wu'])
     ? $safe('croderosse', fn() => parse_wu(body_of($r['wu'])))
     : ['id' => 'croderosse', 'unreachable' => true, 'error' => 'WU_API_KEY non impostata'];
