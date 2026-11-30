@@ -5,7 +5,7 @@ import { SnowStation } from '@/types/weather';
 import { SnowCard } from './SnowCard';
 
 const ORDER = ['snow-sanmartino', 'snow-passorolle', 'snow-arpavpale'];
-const SHORT: Record<string, string> = { 'snow-sanmartino': 'San Martino', 'snow-passorolle': 'Passo Rolle', 'snow-arpavpale': 'Pale (ARPAV)' };
+const SHORT: Record<string, string> = { 'snow-sanmartino': 'San Martino', 'snow-passorolle': 'Passo Rolle', 'snow-arpavpale': 'Altopiano delle Pale - ARPAV' };
 
 function summary(s: SnowStation): { depth: string; line: string; extra: string | null } {
   if (s.noData || s.currentDepth == null) {
@@ -45,7 +45,7 @@ export function SnowStrip({ stations }: { stations: SnowStation[] }) {
               onClick={() => setOpenId(s.id)}
               className="min-w-0 rounded-xl border bg-card p-2.5 text-left transition-colors hover:bg-muted/50 sm:p-3"
             >
-              <p className="truncate text-[11px] font-semibold sm:text-xs">{SHORT[s.id] ?? s.name}</p>
+              <p className="min-h-[2rem] text-[11px] font-semibold leading-tight sm:text-xs">{SHORT[s.id] ?? s.name}</p>
               <p className="flex items-center gap-1 text-[10px] text-muted-foreground"><Mountain className="h-3 w-3 shrink-0" />{s.altitude} m</p>
               <p className={`mt-1 font-mono text-2xl font-black leading-none sm:text-3xl ${ok ? 'text-info' : 'text-muted-foreground'}`}>
                 {x.depth}{ok && <span className="ml-0.5 text-xs font-medium text-muted-foreground">cm</span>}

@@ -537,7 +537,7 @@ export const mockStations: WeatherStation[] = [
   },
   {
     id: 'arpavpale',
-    name: 'Pale di San Martino (ARPAV)',
+    name: 'Altopiano delle Pale - ARPAV',
     location: 'Altopiano delle Pale / Taibon Agordino',
     altitude: 2580,
     lat: 46.279275,

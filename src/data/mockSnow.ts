@@ -3,7 +3,7 @@ import { SnowStation } from '@/types/weather';
 export const mockSnowStations: SnowStation[] = [
   {
     id: 'snow-arpavpale',
-    name: 'Pale di San Martino (ARPAV)',
+    name: 'Altopiano delle Pale - ARPAV',
     location: 'Altopiano delle Pale / Taibon Agordino',
     altitude: 2580,
     lat: 46.279275,
