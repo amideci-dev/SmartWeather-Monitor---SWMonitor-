@@ -930,10 +930,17 @@ const DOLINE_SITES = [
   { id: 'busa', name: 'Fondo della Busa', role: 'fondo', slug: 'busafradusta' },
   { id: 'pendio', name: 'Pendio', role: 'pendio', slug: 'pendiofradusta' },
   { id: 'sella', name: 'Sella (sbocco aria fredda)', role: 'sella', slug: 'sellafradusta' },
-];
+  // Altopiano delle Pale: pagine widget senza umidità (temperatura, poi massima e minima del giorno)
+  { id: 'rosetta', name: 'Dolina Rosetta', role: 'altro', url: 'https://doline.meteotriveneto.it/altopianopale/dolinarosetta.php' },
+  { id: 'sellamanna', name: 'Sella di Manna', role: 'altro', url: 'https://doline.meteotriveneto.it/altopianopale/sellamanna.php' },
+  { id: 'busamanna2', name: 'Busa di Manna 2', role: 'altro', url: 'https://doline.meteotriveneto.it/altopianopale/busamanna2.php' },
+] as { id: string; name: string; role: string; slug?: string; url?: string }[];
+
+const dolinaUrl = (c: { slug?: string; url?: string }) =>
+  c.url ?? `https://doline.meteotriveneto.it/decentlabscript/${c.slug}.php`;
 const DOLINE_PAGE = 'https://doline.meteotriveneto.it/monitoraggiofradusta/';
 
-function parseDolinaPage(html: string, cfg: { id: string; name: string; role: string; slug: string }) {
+function parseDolinaPage(html: string, cfg: { id: string; name: string; role: string; slug?: string; url?: string }) {
   const text = html
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<title[\s\S]*?<\/title>/gi, ' ')
@@ -956,13 +963,13 @@ function parseDolinaPage(html: string, cfg: { id: string; name: string; role: st
     humidity: hum !== null && hum >= 0 && hum <= 100 ? hum : null,
     tMin: ext.length === 2 ? Math.min(...ext) : null,
     tMax: ext.length === 2 ? Math.max(...ext) : null,
-    sourceUrl: `https://doline.meteotriveneto.it/decentlabscript/${cfg.slug}.php`,
+    sourceUrl: dolinaUrl(cfg),
   };
 }
 
 async function fetchDolina(cfg: typeof DOLINE_SITES[0]) {
   try {
-    return parseDolinaPage(await curlText(`https://doline.meteotriveneto.it/decentlabscript/${cfg.slug}.php`, 12), cfg);
+    return parseDolinaPage(await curlText(dolinaUrl(cfg), 12), cfg);
   } catch (e) {
     console.error(`Error fetching dolina ${cfg.id}:`, e);
     return { id: cfg.id, name: cfg.name, role: cfg.role, unreachable: true, error: String(e) };

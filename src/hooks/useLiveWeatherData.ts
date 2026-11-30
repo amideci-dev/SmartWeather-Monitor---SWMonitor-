@@ -6,7 +6,7 @@ import { LocalForecast } from '@/types/localForecast';
 export interface DolinaSite {
   id: string;
   name: string;
-  role: 'fondo' | 'pendio' | 'sella';
+  role: 'fondo' | 'pendio' | 'sella' | 'altro';
   unreachable?: boolean;
   error?: string;
   time?: string; // ora locale naive "YYYY-MM-DDTHH:mm:ss"

@@ -605,7 +605,15 @@ const DOLINE_SITES = [
   ['id' => 'busa', 'name' => 'Fondo della Busa', 'role' => 'fondo', 'slug' => 'busafradusta'],
   ['id' => 'pendio', 'name' => 'Pendio', 'role' => 'pendio', 'slug' => 'pendiofradusta'],
   ['id' => 'sella', 'name' => 'Sella (sbocco aria fredda)', 'role' => 'sella', 'slug' => 'sellafradusta'],
+  // Altopiano delle Pale: pagine widget senza umidità (temperatura, poi massima e minima del giorno)
+  ['id' => 'rosetta', 'name' => 'Dolina Rosetta', 'role' => 'altro', 'url' => 'https://doline.meteotriveneto.it/altopianopale/dolinarosetta.php'],
+  ['id' => 'sellamanna', 'name' => 'Sella di Manna', 'role' => 'altro', 'url' => 'https://doline.meteotriveneto.it/altopianopale/sellamanna.php'],
+  ['id' => 'busamanna2', 'name' => 'Busa di Manna 2', 'role' => 'altro', 'url' => 'https://doline.meteotriveneto.it/altopianopale/busamanna2.php'],
 ];
+
+function dolina_url(array $c): string {
+  return $c['url'] ?? ('https://doline.meteotriveneto.it/decentlabscript/' . $c['slug'] . '.php');
+}
 
 function parse_dolina_page(string $html, array $cfg): array {
   $html = preg_replace('~<style.*?</style>|<title.*?</title>~is', ' ', $html);
@@ -629,7 +637,7 @@ function parse_dolina_page(string $html, array $cfg): array {
     'humidity' => ($hum !== null && $hum <= 100) ? $hum : null,
     'tMin' => count($ext) === 2 ? min($ext) : null,
     'tMax' => count($ext) === 2 ? max($ext) : null,
-    'sourceUrl' => 'https://doline.meteotriveneto.it/decentlabscript/' . $cfg['slug'] . '.php',
+    'sourceUrl' => dolina_url($cfg),
   ];
 }
 
@@ -776,7 +784,7 @@ function build_urls(): array {
   $season = snow_season();
   foreach (SNOW_STATIONS as $c) $urls['sn:' . $c['id']] = "https://dati.meteotrentino.it/service.asmx/rilieviNeveStagionaliUnaStazioneValangheJson?stagione=$season&camponeve={$c['campo']}";
   $urls['alert'] = ALERT_PAGE;
-  foreach (DOLINE_SITES as $c) $urls['dl:' . $c['id']] = 'https://doline.meteotriveneto.it/decentlabscript/' . $c['slug'] . '.php';
+  foreach (DOLINE_SITES as $c) $urls['dl:' . $c['id']] = dolina_url($c);
   foreach (LOCAL_FORECASTS as $c) $urls['fc:' . $c['id']] = 'https://meteo.report/var/data/forecasts/' . $c['file'] . '.json';
   foreach (WIND_WIDGETS as $id => $u) $urls['wd:' . $id] = $u;
   foreach (RAIN_WIDGETS as $id => $u) $urls['rw:' . $id] = $u;
@@ -912,7 +920,7 @@ if (!defined('SWM_TEST')) {
       if ($_GET['debug'] === 'doline') {
         // Diagnostica doline: cosa riceve davvero l'hosting e come viene letto
         foreach (DOLINE_SITES as $c) {
-          $u = 'https://doline.meteotriveneto.it/decentlabscript/' . $c['slug'] . '.php';
+          $u = dolina_url($c);
           $x = fetch_all(['d' => $u])['d'];
           echo "\n=== {$c['id']}  HTTP {$x['code']}  " . strlen($x['body']) . " byte  curl: " . ($x['err'] ?: '-') . "\n";
           $h = preg_replace('~<style.*?</style>|<title.*?</title>~is', ' ', $x['body']);

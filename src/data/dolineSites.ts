@@ -8,7 +8,7 @@ export interface DolinaMapSite {
   altitude: number;
   lat: number | null;
   lng: number | null;
-  /** id del sensore live nel collettore (busa / pendio / sella) */
+  /** id del sensore live nel collettore (busa / pendio / sella / rosetta / sellamanna / busamanna2) */
   liveId?: string;
 }
 
@@ -16,4 +16,7 @@ export const DOLINE_MAP_SITES: DolinaMapSite[] = [
   { id: 'fradusta-fondo', name: 'Busa Fradusta - fondo', altitude: 2607, lat: null, lng: null, liveId: 'busa' },
   { id: 'fradusta-pendio', name: 'Busa Fradusta - pendio', altitude: 2611, lat: null, lng: null, liveId: 'pendio' },
   { id: 'fradusta-sella', name: 'Busa Fradusta - sella', altitude: 2611, lat: null, lng: null, liveId: 'sella' },
+  { id: 'rosetta-dolina', name: 'Dolina Rosetta', altitude: 2556, lat: null, lng: null, liveId: 'rosetta' },
+  { id: 'manna-sella', name: 'Sella di Manna', altitude: 2592, lat: null, lng: null, liveId: 'sellamanna' },
+  { id: 'manna-busa2', name: 'Busa di Manna 2', altitude: 2544, lat: null, lng: null, liveId: 'busamanna2' },
 ];
