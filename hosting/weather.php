@@ -984,10 +984,16 @@ function main(): void {
 
   if ($age < CACHE_SECONDS) { readfile($file); return; }
 
-  // Dato un po' vecchio: lo servo subito e aggiorno dopo aver chiuso la risposta
-  if ($age < 900 && function_exists('fastcgi_finish_request')) {
-    readfile($file);
-    fastcgi_finish_request();
+  // Copia vecchia (fino a 12 ore): la servo subito e aggiorno dopo aver chiuso la risposta,
+  // così il visitatore non aspetta mai la raccolta (che può durare più di 30 s).
+  if ($age < 43200) {
+    $body = (string)file_get_contents($file);
+    ignore_user_abort(true);
+    header('Content-Length: ' . strlen($body));
+    header('Connection: close');
+    echo $body;
+    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    else { while (ob_get_level() > 0) @ob_end_flush(); @flush(); }
     refresh_cache($file);
     return;
   }
