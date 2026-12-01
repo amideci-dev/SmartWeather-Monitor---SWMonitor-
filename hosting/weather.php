@@ -958,9 +958,16 @@ function refresh_cache(string $file): ?string {
     if ($lock) fclose($lock);
     return null;
   }
+  $t0 = microtime(true);
+  $log = function (string $m) use ($file, $t0) {
+    @file_put_contents($file . '.log', gmdate('c') . ' ' . $m . ' (' . round(microtime(true) - $t0, 1) . " s)\n", FILE_APPEND);
+    if (is_file($file . '.log') && filesize($file . '.log') > 20000) @file_put_contents($file . '.log', implode('', array_slice(file($file . '.log'), -40)));
+  };
   try {
+    $log('raccolta avviata');
     $data = collect();
     $ok = array_filter($data['stations'], fn($s) => empty($s['unreachable']));
+    $log('raccolta finita, stazioni ok ' . count($ok) . '/' . count($data['stations']));
     if (!$ok && is_file($file)) { // nessuna fonte raggiungibile: meglio il dato vecchio che uno vuoto
       touch($file);
       return file_get_contents($file);
@@ -968,7 +975,11 @@ function refresh_cache(string $file): ?string {
     $body = encode($data);
     file_put_contents($file . '.tmp', $body);
     rename($file . '.tmp', $file);
+    $log('copia salvata');
     return $body;
+  } catch (Throwable $e) {
+    $log('ERRORE ' . $e->getMessage());
+    throw $e;
   } finally {
     flock($lock, LOCK_UN);
     fclose($lock);
@@ -984,6 +995,14 @@ function main(): void {
 
   if ($age < CACHE_SECONDS) { readfile($file); return; }
 
+  // Richiesta dedicata dal sito: aspetta la raccolta (il visitatore resta collegato, quindi l'hosting non la interrompe)
+  if (isset($_GET['refresh'])) {
+    @set_time_limit(100);
+    $b = refresh_cache($file);
+    echo json_encode(['success' => true, 'refreshed' => $b !== null]);
+    return;
+  }
+
   // Copia vecchia (fino a 12 ore): la servo subito e aggiorno dopo aver chiuso la risposta,
   // così il visitatore non aspetta mai la raccolta (che può durare più di 30 s).
   if ($age < 43200) {
@@ -991,6 +1010,7 @@ function main(): void {
     ignore_user_abort(true);
     header('Content-Length: ' . strlen($body));
     header('Connection: close');
+    header('X-SWM-Stale: ' . $age);
     echo $body;
     if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
     else { while (ob_get_level() > 0) @ob_end_flush(); @flush(); }
@@ -1045,6 +1065,7 @@ if (!defined('SWM_TEST')) {
           echo 'Copia salvata: ' . (time() - filemtime($f)) . ' s fa, ' . strlen($c) . " byte\n";
           foreach (['doline', 'avalanche', 'localForecasts', 'alert', 'rainAccum', 'updatedAt'] as $k) echo str_pad($k, 16) . (strpos($c, '"' . $k . '"') !== false ? 'presente' : 'ASSENTE') . "\n";
           $j = json_decode($c, true);
+          if (is_file($f . '.log')) echo "Registro raccolte (ultime righe):\n" . implode('', array_slice(file($f . '.log'), -8));
           echo 'timestamp raccolta: ' . ($j['timestamp'] ?? '?') . ' | adesso (UTC): ' . gmdate('c') . "\n";
           if (!empty($j['doline']['sites'])) foreach ($j['doline']['sites'] as $x) echo ' doline ' . ($x['id'] ?? '?') . ': ' . (isset($x['temperature']) ? $x['temperature'] . ' C' : 'ERRORE ' . ($x['error'] ?? '?')) . "\n";
         }

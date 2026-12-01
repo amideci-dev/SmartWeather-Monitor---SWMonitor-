@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { LiveAlert } from '@/data/mockAlert';
 import { LocalForecast } from '@/types/localForecast';
@@ -59,6 +60,8 @@ interface LiveWeatherResponse {
   localForecasts?: LocalForecast[];
   doline?: DolineData;
   avalanche?: AvalancheBulletin;
+  /** il server ha risposto con una copia vecchia: serve chiedere un aggiornamento */
+  __stale?: boolean;
 }
 
 async function fetchLiveData(): Promise<LiveWeatherResponse> {
@@ -71,6 +74,7 @@ async function fetchLiveData(): Promise<LiveWeatherResponse> {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (!data?.success) throw new Error(data?.error || 'Unknown error');
+    if (res.headers.get('X-SWM-Stale')) data.__stale = true;
     return data;
   }
 
@@ -81,12 +85,29 @@ async function fetchLiveData(): Promise<LiveWeatherResponse> {
   return data;
 }
 
+let refreshing = false;
+let lastTry = 0;
+
 export function useLiveWeatherData() {
-  return useQuery({
+  const qc = useQueryClient();
+  const query = useQuery({
     queryKey: ['live-weather-data'],
     queryFn: fetchLiveData,
     refetchInterval: 5 * 60 * 1000, // Refresh every 5 minutes
     staleTime: 2 * 60 * 1000, // Consider data stale after 2 minutes
     retry: 2,
   });
+  // Copia del server vecchia: chiedo la raccolta con una richiesta dedicata e poi rileggo i dati
+  const stale = !!query.data?.__stale;
+  useEffect(() => {
+    const url = import.meta.env.VITE_API_URL;
+    if (!stale || !url || refreshing || Date.now() - lastTry < 180_000) return;
+    refreshing = true; lastTry = Date.now();
+    const sep = url.includes('?') ? '&' : '?';
+    fetch(`${url}${sep}refresh=1&t=${Date.now()}`, { signal: AbortSignal.timeout(110000) })
+      .then(() => qc.invalidateQueries({ queryKey: ['live-weather-data'] }))
+      .catch(() => undefined)
+      .finally(() => { refreshing = false; });
+  }, [stale, qc, query.dataUpdatedAt]);
+  return query;
 }
