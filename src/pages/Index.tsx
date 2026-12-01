@@ -105,7 +105,7 @@ const Index = () => {
   const profileHidesSomething = profile.sections.length > 0;
   const useProfileLayout = profileHidesSomething && !showAllSections;
   // Fetch live data
-  const { data: liveData, isLoading: isLiveLoading } = useLiveWeatherData();
+  const { data: liveData, isLoading: isLiveLoading, error: liveError } = useLiveWeatherData();
   const liveDataEarly = liveData;
   const sectionOrder: SectionId[] = useProfileLayout
     ? profile.sections
@@ -239,6 +239,11 @@ const Index = () => {
         </div>
 
       </header>
+      {!liveData && !isLiveLoading && (
+        <div role="alert" className="shrink-0 border-b border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs text-destructive">
+          Dati in tempo reale non raggiungibili{liveError ? ` (${(liveError as Error).message})` : ''}: quelli mostrati sono dati di esempio e non vanno considerati misure attuali.
+        </div>
+      )}
 
       {/* Section navigation — Situazione e Previsioni */}
       <div className={`shrink-0 border-b bg-card/60 ${activeView === 'briefing' ? 'hidden' : ''}`}>
