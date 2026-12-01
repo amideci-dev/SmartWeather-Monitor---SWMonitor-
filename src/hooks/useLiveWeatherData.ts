@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { LiveAlert } from '@/data/mockAlert';
@@ -62,6 +62,8 @@ interface LiveWeatherResponse {
   avalanche?: AvalancheBulletin;
   /** il server ha risposto con una copia vecchia: serve chiedere un aggiornamento */
   __stale?: boolean;
+  /** secondi impiegati dall'ultima raccolta sul server */
+  collectSeconds?: number;
 }
 
 async function fetchLiveData(): Promise<LiveWeatherResponse> {
@@ -83,6 +85,25 @@ async function fetchLiveData(): Promise<LiveWeatherResponse> {
   if (error) throw new Error(error.message);
   if (!data?.success) throw new Error(data?.error || 'Unknown error');
   return data;
+}
+
+/** Tasto "aggiorna": fa ripartire la raccolta sul server e resta in attesa finché non è finita. */
+export function useManualRefresh() {
+  const qc = useQueryClient();
+  const [isRefreshing, setBusy] = useState(false);
+  const refresh = useCallback(async () => {
+    const url = import.meta.env.VITE_API_URL;
+    setBusy(true);
+    try {
+      if (url) {
+        const sep = url.includes('?') ? '&' : '?';
+        await fetch(`${url}${sep}refresh=1&t=${Date.now()}`, { signal: AbortSignal.timeout(110000) }).catch(() => undefined);
+      }
+      await qc.invalidateQueries({ queryKey: ['live-weather-data'] });
+      await qc.invalidateQueries({ queryKey: ['ensemble-forecast'] });
+    } finally { setBusy(false); }
+  }, [qc]);
+  return { refresh, isRefreshing };
 }
 
 let refreshing = false;

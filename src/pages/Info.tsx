@@ -2,6 +2,7 @@ import { InfoPageLayout, Section, ExternalLink } from '@/components/layout/InfoP
 import { AlertSeverity, WIND_THRESHOLDS } from '@/lib/windAlerts';
 import { RAIN_3H, RAIN_DAY, RAIN_INTENSITY, SNOW_FRESH } from '@/lib/extremeEvents';
 import { DEFAULT_THRESHOLDS } from '@/lib/snowmaking';
+import { useLiveWeatherData } from '@/hooks/useLiveWeatherData';
 
 const m = (n: number) => String(n).replace('-', '−').replace('.', ',');
 
@@ -11,7 +12,10 @@ const SEVERITY_LABEL: Record<AlertSeverity, { name: string; dot: string }> = {
   critical: { name: 'Critica (rosso)', dot: 'bg-red-500' },
 };
 
-const Info = () => (
+const Info = () => {
+  const { data: live } = useLiveWeatherData();
+  const secs = live?.collectSeconds;
+  return (
   <InfoPageLayout
     title="Info"
     subtitle="Come funzionano gli avvisi, gli eventi estremi e l'innevamento, e da dove arrivano le allerte meteo."
@@ -212,6 +216,22 @@ const Info = () => (
       </p>
     </Section>
 
+    <Section title="Aggiornamento dei dati e tasto Aggiorna">
+      <p>
+        I dati delle stazioni vengono raccolti dal server da tutte le fonti (una dopo l'altra) e conservati per qualche minuto,
+        così il sito risponde subito. Se la copia è vecchia, il sito chiede da solo una nuova raccolta e rilegge i dati quando è finita.
+      </p>
+      <p>
+        Il tasto <strong>Aggiorna</strong> (le due frecce nell'intestazione) fa ripartire la raccolta a mano, anche se la copia è recente:
+        le frecce girano finché tutti i dati non sono stati raccolti. Si può usare quando i valori sembrano fermi. Sono accettate al massimo una raccolta ogni 20 secondi.
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {secs != null
+          ? <>Tempo impiegato dall'ultima raccolta completa: <strong>{String(secs).replace('.', ',')} secondi</strong>.</>
+          : 'Il tempo dell\'ultima raccolta comparirà qui dopo il prossimo aggiornamento.'}
+      </p>
+    </Section>
+
     <Section title="Notifiche">
       <p>
         Dal campanello puoi attivare le notifiche del browser: ricevi un avviso quando ne compare uno nuovo (vento o
@@ -230,6 +250,7 @@ const Info = () => (
       ufficiali e non va usato come unica fonte per decisioni di sicurezza.
     </p>
   </InfoPageLayout>
-);
+  );
+};
 
 export default Info;

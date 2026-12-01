@@ -966,6 +966,7 @@ function refresh_cache(string $file): ?string {
   try {
     $log('raccolta avviata');
     $data = collect();
+    $data['collectSeconds'] = round(microtime(true) - $t0, 1);
     $ok = array_filter($data['stations'], fn($s) => empty($s['unreachable']));
     $log('raccolta finita, stazioni ok ' . count($ok) . '/' . count($data['stations']));
     if (!$ok && is_file($file)) { // nessuna fonte raggiungibile: meglio il dato vecchio che uno vuoto
@@ -993,15 +994,18 @@ function main(): void {
   header('Cache-Control: no-cache');
   $age = is_file($file) ? time() - filemtime($file) : PHP_INT_MAX;
 
-  if ($age < CACHE_SECONDS) { readfile($file); return; }
-
-  // Richiesta dedicata dal sito: aspetta la raccolta (il visitatore resta collegato, quindi l'hosting non la interrompe)
+  // Richiesta dedicata dal sito (tasto aggiorna o copia vecchia): raccoglie subito, anche se la copia è recente,
+  // e aspetta la fine (il visitatore resta collegato, quindi l'hosting non la interrompe). Al massimo una ogni 20 s.
   if (isset($_GET['refresh'])) {
     @set_time_limit(100);
-    $b = refresh_cache($file);
-    echo json_encode(['success' => true, 'refreshed' => $b !== null]);
+    $done = false;
+    if ($age >= 20) { $done = refresh_cache($file) !== null; }
+    $j = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+    echo json_encode(['success' => true, 'refreshed' => $done, 'collectSeconds' => $j['collectSeconds'] ?? null]);
     return;
   }
+
+  if ($age < CACHE_SECONDS) { readfile($file); return; }
 
   // Copia vecchia (fino a 12 ore): la servo subito e aggiorno dopo aver chiuso la risposta,
   // così il visitatore non aspetta mai la raccolta (che può durare più di 30 s).

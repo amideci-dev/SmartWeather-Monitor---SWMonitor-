@@ -28,7 +28,7 @@ import { WebcamCard } from '@/components/dashboard/WebcamCard';
 import { stationWebcams } from '@/data/mockWebcams';
 import { generateWindAlerts, generateHydroAlerts, StationAlert } from '@/lib/windAlerts';
 import { notifyNewAlerts } from '@/lib/notifications';
-import { useLiveWeatherData } from '@/hooks/useLiveWeatherData';
+import { useLiveWeatherData, useManualRefresh } from '@/hooks/useLiveWeatherData';
 import { mergeStationsWithLiveData, mergeHydrometersWithLiveData, mergeSnowWithLiveData } from '@/lib/mergeData';
 import { ForecastDashboard } from '@/components/forecast/ForecastDashboard';
 import { SiteFooter } from '@/components/layout/SiteFooter';
@@ -106,6 +106,7 @@ const Index = () => {
   const useProfileLayout = profileHidesSomething && !showAllSections;
   // Fetch live data
   const { data: liveData, isLoading: isLiveLoading, error: liveError } = useLiveWeatherData();
+  const { refresh: manualRefresh, isRefreshing: isManualRefreshing } = useManualRefresh();
   const liveDataEarly = liveData;
   const sectionOrder: SectionId[] = useProfileLayout
     ? profile.sections
@@ -222,14 +223,13 @@ const Index = () => {
               <AlertsBell alerts={allAlerts} onSelectStation={handleSelectStation} />
             </span>
             <button
-              onClick={() => {
-                queryClient.invalidateQueries({ queryKey: ['live-weather-data'] });
-                queryClient.invalidateQueries({ queryKey: ['ensemble-forecast'] });
-              }}
-              className="p-1.5 rounded-lg hover:bg-muted transition-colors"
-              title="Aggiorna dati"
+              onClick={() => void manualRefresh()}
+              disabled={isManualRefreshing}
+              className="p-1.5 rounded-lg hover:bg-muted transition-colors disabled:opacity-70"
+              title={isManualRefreshing ? 'Raccolta dati in corso…' : 'Aggiorna dati (fa ripartire la raccolta)'}
+              aria-label="Aggiorna dati"
             >
-              <RefreshCw className="h-4 w-4 text-muted-foreground" />
+              <RefreshCw className={`h-4 w-4 text-muted-foreground ${isManualRefreshing ? 'animate-spin' : ''}`} />
             </button>
             <div className="hidden sm:flex items-center gap-1.5 text-xs text-success">
               <Radio className="h-3.5 w-3.5 animate-pulse" />
