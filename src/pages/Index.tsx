@@ -478,7 +478,7 @@ const Index = () => {
 
       {/* Mappa e radar su telefono: a livello radice, sopra intestazione e barra in basso */}
       <div
-        className={`fixed inset-0 z-[300] md:hidden flex flex-col transition-opacity duration-300 ${mobileMapOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+        className={`fixed inset-0 z-[300] md:hidden flex flex-col transition-[opacity,visibility] duration-300 ${mobileMapOpen ? 'visible opacity-100 pointer-events-auto' : 'invisible opacity-0 pointer-events-none'}`}
       >
         <div className="flex items-center justify-between bg-card border-b px-3 py-2 shrink-0">
           <button
