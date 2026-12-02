@@ -1,7 +1,12 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Board, MAX_TILES } from '@/lib/board';
 
-const n = (v: number | null | undefined, d = 1) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d).replace('.', ',').replace('-', '−'));
+const n = (v: number | null | undefined, d = 1) => {
+  if (v == null || !Number.isFinite(v)) return '—';
+  const t = v.toFixed(d);
+  const z = Number(t) === 0 ? t.replace('-', '') : t; // niente "−0"
+  return z.replace('.', ',').replace('-', '−');
+};
 
 // dimensioni relative all'altezza dello schermo: tutto resta leggibile e nella pagina, dal telefono alla TV
 const FS = {

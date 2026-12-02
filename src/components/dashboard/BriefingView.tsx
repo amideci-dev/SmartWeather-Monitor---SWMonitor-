@@ -108,7 +108,7 @@ export function BriefingView({ stations, hydrometers, snowStations, doline, live
       </div>
       {msg && <p className="shrink-0 text-xs text-muted-foreground">{msg}</p>}
 
-      <div className="min-h-0 flex-1 md:overflow-hidden">
+      <div className="shrink-0 md:min-h-0 md:flex-1 md:shrink md:overflow-hidden">
         <BoardView board={board} loading={loading || fcLoading} />
       </div>
 
