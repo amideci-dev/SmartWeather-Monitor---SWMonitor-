@@ -997,9 +997,19 @@ function main(): void {
   // Richiesta dedicata dal sito (tasto aggiorna o copia vecchia): raccoglie subito, anche se la copia è recente,
   // e aspetta la fine (il visitatore resta collegato, quindi l'hosting non la interrompe). Al massimo una ogni 20 s.
   if (isset($_GET['refresh'])) {
-    @set_time_limit(100);
+    @set_time_limit(110);
+    $lg = fn(string $m) => @file_put_contents($file . '.log', gmdate('c') . ' ' . $m . "\n", FILE_APPEND);
     $done = false;
-    if ($age >= 20) { $done = refresh_cache($file) !== null; }
+    if ($age < 20) { $lg("richiesta aggiorna: copia di $age s, non serve"); }
+    else {
+      $lg("richiesta aggiorna: copia di $age s");
+      $done = refresh_cache($file) !== null;
+      if (!$done) { // un'altra raccolta è già in corso: aspetto che finisca (fino a 100 s)
+        for ($i = 0; $i < 200 && is_file($file) && time() - filemtime($file) >= 20; $i++) usleep(500000);
+        $lg('richiesta aggiorna: raccolta altrui terminata');
+      }
+    }
+    clearstatcache();
     $j = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
     echo json_encode(['success' => true, 'refreshed' => $done, 'collectSeconds' => $j['collectSeconds'] ?? null]);
     return;
@@ -1007,18 +1017,11 @@ function main(): void {
 
   if ($age < CACHE_SECONDS) { readfile($file); return; }
 
-  // Copia vecchia (fino a 12 ore): la servo subito e aggiorno dopo aver chiuso la risposta,
-  // così il visitatore non aspetta mai la raccolta (che può durare più di 30 s).
+  // Copia vecchia (fino a 12 ore): la servo subito. Il sito, vedendo l'intestazione X-SWM-Stale,
+  // chiede subito dopo l'aggiornamento con ?refresh=1 (che resta collegato fino alla fine).
   if ($age < 43200) {
-    $body = (string)file_get_contents($file);
-    ignore_user_abort(true);
-    header('Content-Length: ' . strlen($body));
-    header('Connection: close');
     header('X-SWM-Stale: ' . $age);
-    echo $body;
-    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
-    else { while (ob_get_level() > 0) @ob_end_flush(); @flush(); }
-    refresh_cache($file);
+    readfile($file);
     return;
   }
 
