@@ -66,15 +66,49 @@ interface LiveWeatherResponse {
   collectSeconds?: number;
 }
 
+/**
+ * Alcuni hosting gratuiti (InfinityFree) rispondono, a chi non ha il cookie di controllo, con una pagina HTML che
+ * lo imposta via JavaScript. Un fetch non la esegue: la carico in un iframe nascosto (il browser esegue lo script,
+ * salva il cookie e ricarica l'indirizzo) e poi riprovo.
+ */
+let challengePromise: Promise<void> | null = null;
+function passChallenge(url: string): Promise<void> {
+  if (challengePromise) return challengePromise;
+  challengePromise = new Promise<void>((resolve) => {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;width:0;height:0;border:0;opacity:0;pointer-events:none';
+    f.setAttribute('aria-hidden', 'true');
+    let loads = 0;
+    const done = () => { clearTimeout(t); f.remove(); resolve(); };
+    const t = setTimeout(done, 10000);
+    f.onload = () => { if (++loads >= 2) done(); };
+    f.src = url.split('?')[0];
+    document.body.appendChild(f);
+  }).finally(() => { setTimeout(() => { challengePromise = null; }, 30000); });
+  return challengePromise;
+}
+
+async function fetchJsonPassingChallenge(url: string, signalMs: number): Promise<{ res: Response; data: any }> {
+  const sep = url.includes('?') ? '&' : '?';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(`${url}${sep}t=${Date.now()}`, { signal: AbortSignal.timeout(signalMs) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    try { return { res, data: JSON.parse(text) }; }
+    catch {
+      if (attempt === 0 && /^\s*<(!doctype|html)/i.test(text)) { await passChallenge(url); continue; }
+      throw new Error('il server ha risposto con una pagina di controllo invece dei dati');
+    }
+  }
+  throw new Error('risposta non valida');
+}
+
 async function fetchLiveData(): Promise<LiveWeatherResponse> {
   const url = import.meta.env.VITE_API_URL;
 
   // Produzione (Cloudflare Pages): collector sul NAS
   if (url) {
-    const sep = url.includes('?') ? '&' : '?';
-    const res = await fetch(`${url}${sep}t=${Date.now()}`, { signal: AbortSignal.timeout(30000) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    const { res, data } = await fetchJsonPassingChallenge(url, 30000);
     if (!data?.success) throw new Error(data?.error || 'Unknown error');
     if (res.headers.get('X-SWM-Stale')) data.__stale = true;
     return data;
@@ -96,8 +130,7 @@ export function useManualRefresh() {
     setBusy(true);
     try {
       if (url) {
-        const sep = url.includes('?') ? '&' : '?';
-        await fetch(`${url}${sep}refresh=1&t=${Date.now()}`, { signal: AbortSignal.timeout(110000) }).catch(() => undefined);
+        await fetchJsonPassingChallenge(`${url}${url.includes('?') ? '&' : '?'}refresh=1`, 110000).catch(() => undefined);
       }
       await qc.invalidateQueries({ queryKey: ['live-weather-data'] });
       await qc.invalidateQueries({ queryKey: ['ensemble-forecast'] });
@@ -124,8 +157,7 @@ export function useLiveWeatherData() {
     const url = import.meta.env.VITE_API_URL;
     if (!stale || !url || refreshing || Date.now() - lastTry < 180_000) return;
     refreshing = true; lastTry = Date.now();
-    const sep = url.includes('?') ? '&' : '?';
-    fetch(`${url}${sep}refresh=1&t=${Date.now()}`, { signal: AbortSignal.timeout(110000) })
+    fetchJsonPassingChallenge(`${url}${url.includes('?') ? '&' : '?'}refresh=1`, 110000)
       .then(() => qc.invalidateQueries({ queryKey: ['live-weather-data'] }))
       .catch(() => undefined)
       .finally(() => { refreshing = false; });
