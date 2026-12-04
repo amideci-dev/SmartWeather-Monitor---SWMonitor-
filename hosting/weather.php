@@ -967,6 +967,17 @@ function refresh_cache(string $file): ?string {
     $log('raccolta avviata');
     $data = collect();
     $data['collectSeconds'] = round(microtime(true) - $t0, 1);
+    // Una stazione che stavolta non risponde (o risponde vuota) tiene l'ultimo dato buono per al massimo 3 ore:
+    // l'ora del dato resta quella vera della stazione, e "dataAt" dice da quando è stato raccolto.
+    $prev = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+    foreach ($data['stations'] as $i => $st) {
+      if (empty($st['unreachable']) && empty($st['noData'])) { $data['stations'][$i]['dataAt'] = $data['timestamp']; continue; }
+      foreach (($prev['stations'] ?? []) as $p) {
+        if (($p['id'] ?? '') !== ($st['id'] ?? '') || !empty($p['unreachable']) || !empty($p['noData'])) continue;
+        $since = $p['dataAt'] ?? ($prev['timestamp'] ?? '');
+        if ($since !== '' && time() - strtotime($since) < 10800) { $p['dataAt'] = $since; $p['stale'] = true; $data['stations'][$i] = $p; }
+      }
+    }
     $ok = array_filter($data['stations'], fn($s) => empty($s['unreachable']));
     $log('raccolta finita, stazioni ok ' . count($ok) . '/' . count($data['stations']));
     if (!$ok && is_file($file)) { // nessuna fonte raggiungibile: meglio il dato vecchio che uno vuoto
