@@ -1,4 +1,4 @@
-import { WeatherStation, Hydrometer, SnowStation } from '@/types/weather';
+import { WeatherStation, Hydrometer, SnowStation, WeatherData, WindData } from '@/types/weather';
 import { mockStations, mockHydrometers } from '@/data/mockStations';
 import { mockSnowStations } from '@/data/mockSnow';
 
@@ -12,6 +12,31 @@ interface LiveStationData {
   wind?: any;
 }
 
+/** Misure vuote: se mancano i dati live non si mostrano mai valori di esempio come se fossero attuali. */
+const BLANK_WEATHER: WeatherData = {
+  condition: '—', conditionIcon: '—',
+  temperature: 0, temperatureTrend: 'stable', temperatureTrendValue: 0,
+  humidity: 0, humidityTrend: 'stable', humidityTrendValue: 0,
+  dewPoint: null, perceivedTemp: null, wetBulb: null, rainIntensity: 0,
+  pressure: null, pressureTrend: 'stable', pressureTrendValue: 0,
+  dailyExtremes: { tempMin: 0, tempMinTime: '—', tempMax: 0, tempMaxTime: '—', maxGust: 0, maxGustTime: '—', dailyRain: 0, maxRainIntensity: 0 },
+  solarRadiation: null, snowDepth: null, visibility: null, uvIndex: null,
+};
+const BLANK_WIND: WindData = {
+  direction: '—', directionDegrees: 0, speed: 0, beaufort: 0, beaufortDescription: '—',
+  windChill: null, feelsLike: null, updatedAt: null,
+  averages: { min10: 0, min15: 0, min30: 0, min60: 0 },
+  gusts: { lastHour: 0, today: 0, todayTime: '—' },
+};
+
+function blankStation(m: WeatherStation): WeatherStation {
+  return { ...m, lastUpdate: '—', noData: true, weather: { ...BLANK_WEATHER }, wind: { ...BLANK_WIND } };
+}
+
+function blankHydrometer(m: Hydrometer): Hydrometer {
+  return { ...m, lastUpdate: '—', currentLevel: 0, currentFlow: null, history: [] };
+}
+
 /**
  * Merge live data into mock station definitions.
  * Mock data provides structure (id, name, location, lat, lng, source, urls, flags).
@@ -20,9 +45,10 @@ interface LiveStationData {
 export function mergeStationsWithLiveData(
   liveStations: LiveStationData[] | undefined
 ): WeatherStation[] {
-  if (!liveStations || liveStations.length === 0) return mockStations;
+  if (!liveStations || liveStations.length === 0) return mockStations.map((m) => ({ ...blankStation(m), unreachable: true }));
 
-  return mockStations.map((mock) => {
+  return mockStations.map((m) => {
+    const mock = blankStation(m);
     const live = liveStations.find((l) => l.id === mock.id);
     if (!live || live.unreachable || live.noData) {
       return {
@@ -38,6 +64,7 @@ export function mergeStationsWithLiveData(
     return {
       ...mock,
       unreachable: false,
+      noData: false,
       lastUpdate: live.lastUpdate || mock.lastUpdate,
       weather: liveWeather
         ? {
@@ -91,9 +118,10 @@ interface LiveHydrometerData {
 export function mergeHydrometersWithLiveData(
   liveHydrometers: LiveHydrometerData[] | undefined
 ): Hydrometer[] {
-  if (!liveHydrometers || liveHydrometers.length === 0) return mockHydrometers;
+  if (!liveHydrometers || liveHydrometers.length === 0) return mockHydrometers.map(blankHydrometer);
 
-  return mockHydrometers.map((mock) => {
+  return mockHydrometers.map((m) => {
+    const mock = blankHydrometer(m);
     const live = liveHydrometers.find((l) => l.id === mock.id);
     if (!live || live.unreachable || !live.history?.length) return mock;
 

@@ -92,29 +92,16 @@ export function MapSidebar({ expanded, onToggleExpand, onSelectStation }: MapSid
     mockStations.forEach((station) => {
       const icon = L.divIcon({
         className: 'custom-marker',
-        html: `<div class="station-pin"><span class="text-sm">${station.weather.conditionIcon}</span></div>`,
+        html: `<div class="station-pin"><span class="text-sm">🌡</span></div>`,
         iconSize: [36, 36],
         iconAnchor: [18, 18],
       });
 
-      const trendArrow =
-        station.weather.temperatureTrend === 'rising'
-          ? '↑'
-          : station.weather.temperatureTrend === 'falling'
-            ? '↓'
-            : '→';
-
       const popup = L.popup({ className: 'station-popup', maxWidth: 220 }).setContent(`
         <div class="p-2 space-y-1.5">
-          <div class="font-bold text-sm">${station.weather.conditionIcon} ${station.name}</div>
+          <div class="font-bold text-sm">🌡 ${station.name}</div>
           <div class="text-xs text-gray-500">${station.location} · ${station.altitude} m</div>
           <hr class="border-gray-200"/>
-          <div class="grid grid-cols-2 gap-1 text-xs">
-            <div>🌡 <b>${station.weather.temperature.toFixed(1)}°C</b> ${trendArrow}</div>
-            <div>💧 ${station.weather.humidity}%</div>
-            <div>💨 ${station.wind.speed} km/h ${station.wind.direction}</div>
-            ${station.weather.pressure !== null ? `<div>⏲ ${station.weather.pressure} hPa</div>` : ''}
-          </div>
           <button onclick="window.__selectStation('${station.id}')" class="mt-1 w-full rounded bg-blue-600 px-2 py-1 text-xs font-medium text-white hover:bg-blue-700 transition-colors">
             Vai alla scheda →
           </button>
@@ -138,10 +125,6 @@ export function MapSidebar({ expanded, onToggleExpand, onSelectStation }: MapSid
           <div class="font-bold text-sm">🌊 ${hydro.name}</div>
           <div class="text-xs text-gray-500">${hydro.location} · ${hydro.river}</div>
           <hr class="border-gray-200"/>
-          <div class="grid grid-cols-2 gap-1 text-xs">
-            <div>📏 Livello: <b>${hydro.currentLevel} ${hydro.levelUnit}</b></div>
-            ${hydro.currentFlow !== null ? `<div>🌊 Portata: <b>${hydro.currentFlow} ${hydro.flowUnit}</b></div>` : ''}
-          </div>
         </div>
       `);
 
