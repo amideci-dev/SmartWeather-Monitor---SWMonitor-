@@ -893,9 +893,17 @@ function collect(): array {
     try { return $fn(); } catch (Throwable $e) { return err_station($id, $e); }
   };
 
-  $html = [];
-  foreach (HTML_STATIONS as $c) {
-    $html[] = $safe($c['id'], function () use ($c, $r) {
+  // Secondo tentativo: se una stazione non risponde o risponde vuota (succede a tratti), riscarico la sua pagina una volta
+  $retry = function (string $key) use (&$r, $urls): bool {
+    if (!isset($urls[$key])) return false;
+    $x = fetch_all([$key => $urls[$key]])[$key];
+    if ($x['code'] === 200 && $x['body'] !== '') { $r[$key] = $x; return true; }
+    return false;
+  };
+  $bad = fn(array $st) => !empty($st['unreachable']) || !empty($st['noData']);
+
+  $parseHtml = function (array $c) use (&$r, $safe) {
+    return $safe($c['id'], function () use ($c, &$r) {
       if ($c['id'] === 'rosetta') return parse_rosetta(to_utf8(body_of($r['wx'])), to_utf8(body_of($r['wx4'])), 'rosetta');
       $st = parse_primiero(to_utf8(body_of($r['html:' . $c['id']])), $c['id']);
       if (isset($r['wd:' . $c['id']])) {
@@ -906,10 +914,29 @@ function collect(): array {
       }
       return $st;
     });
+  };
+  $html = [];
+  foreach (HTML_STATIONS as $c) {
+    $st = $parseHtml($c);
+    if ($bad($st)) {
+      $k = $c['id'] === 'rosetta' ? 'wx' : 'html:' . $c['id'];
+      if ($retry($k)) { if ($c['id'] === 'rosetta') $retry('wx4'); $st = $parseHtml($c); }
+    }
+    $html[] = $st;
   }
   $xml = [];
-  foreach (XML_STATIONS as $c) $xml[] = $safe($c['id'], fn() => parse_xml_station(to_utf8(body_of($r['xml:' . $c['id']])), $c));
-  foreach (ARPAV_STATIONS as $c) $xml[] = $safe($c['id'], fn() => parse_arpav_station(to_utf8(body_of($r['av:' . $c['id']])), $c));
+  foreach (XML_STATIONS as $c) {
+    $f = fn() => $safe($c['id'], fn() => parse_xml_station(to_utf8(body_of($r['xml:' . $c['id']])), $c));
+    $st = $f();
+    if ($bad($st) && $retry('xml:' . $c['id'])) $st = $f();
+    $xml[] = $st;
+  }
+  foreach (ARPAV_STATIONS as $c) {
+    $f = fn() => $safe($c['id'], fn() => parse_arpav_station(to_utf8(body_of($r['av:' . $c['id']])), $c));
+    $st = $f();
+    if ($bad($st) && $retry('av:' . $c['id'])) $st = $f();
+    $xml[] = $st;
+  }
   // la scheda nivometro dell'ARPAV si ricava dallo stesso feed
   $arpavSnow = [];
   foreach ($xml as &$xs) { if (array_key_exists('_snow', $xs)) { if ($xs['_snow']) $arpavSnow[] = $xs['_snow']; unset($xs['_snow']); } }
