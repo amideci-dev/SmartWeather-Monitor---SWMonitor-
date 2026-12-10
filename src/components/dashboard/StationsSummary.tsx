@@ -202,7 +202,7 @@ function StationsGrid({ stations, onSelectStation }: { stations: WeatherStation[
 }
 
 /** Stazioni del fondovalle: sempre in fondo all'elenco, sotto un separatore. */
-const FONDOVALLE_IDS = ['calaita', 'nogarili', 'bersaglieri', 'siror', 'valcanali'];
+export const FONDOVALLE_IDS = ['calaita', 'nogarili', 'bersaglieri', 'siror', 'valcanali'];
 
 export function StationsSummary({ stations, onSelectStation, highlightIds = [] }: StationsSummaryProps) {
   const [othersOpen, setOthersOpen] = useState(false);

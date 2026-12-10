@@ -29,6 +29,8 @@ import { stationWebcams } from '@/data/mockWebcams';
 import { generateWindAlerts, generateHydroAlerts, StationAlert } from '@/lib/windAlerts';
 import { notifyNewAlerts } from '@/lib/notifications';
 import { useLiveWeatherData, useManualRefresh } from '@/hooks/useLiveWeatherData';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { FONDOVALLE_IDS } from '@/components/dashboard/StationsSummary';
 import { CollectOverlay } from '@/components/dashboard/CollectOverlay';
 import { mergeStationsWithLiveData, mergeHydrometersWithLiveData, mergeSnowWithLiveData } from '@/lib/mergeData';
 import { ForecastDashboard } from '@/components/forecast/ForecastDashboard';
@@ -337,30 +339,19 @@ const Index = () => {
                   <h2 className="text-lg font-bold">Dettaglio Stazione</h2>
                 </div>
 
-                {/* Station selector */}
-                <Tabs value={activeStation!} onValueChange={setActiveStation}>
-                  <TabsList className="w-full flex-wrap justify-start gap-1 bg-transparent p-0 h-auto">
-                    {stations.map((s) => (
-                      <TabsTrigger
-                        key={s.id}
-                        value={s.id}
-                        className="rounded-full border border-transparent px-3 py-1.5 text-xs data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                      >
-                        {s.name} — {s.altitude} m
-                        {s.source === 'xml' && (
-                          <span className="ml-1 rounded bg-warning/20 px-1 text-[10px] text-warning">
-                            XML
-                          </span>
-                        )}
-                        {s.source === 'wunderground' && (
-                          <span className="ml-1 rounded bg-info/20 px-1 text-[10px] text-info">
-                            WU
-                          </span>
-                        )}
-                      </TabsTrigger>
+                {/* Selettore stazione: menù a tendina, il fondovalle in fondo */}
+                <Select value={activeStation!} onValueChange={setActiveStation}>
+                  <SelectTrigger className="h-10 w-full sm:w-96" aria-label="Scegli la stazione">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="z-[500] max-h-80">
+                    {[...stations].sort((x, y) => Number(FONDOVALLE_IDS.includes(x.id)) - Number(FONDOVALLE_IDS.includes(y.id))).map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name} — {s.altitude} m{s.source === 'xml' ? ' · XML' : s.source === 'wunderground' ? ' · WU' : ''}
+                      </SelectItem>
                     ))}
-                  </TabsList>
-                </Tabs>
+                  </SelectContent>
+                </Select>
 
                 {/* Station header */}
                 <div className="mt-4">
