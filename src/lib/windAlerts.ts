@@ -1,4 +1,38 @@
 import { WeatherStation, Hydrometer } from '@/types/weather';
+import { nowRomeNaive } from '@/lib/localForecast';
+
+/** Oltre queste ore i dati di una stazione non generano più avvisi (stazione ferma o dato non aggiornato). */
+export const MAX_DATA_AGE_HOURS = 3;
+/** Una raffica "di oggi" resta nell'elenco solo per queste ore dopo che è avvenuta. */
+export const MAX_GUST_AGE_HOURS = 12;
+
+const HOUR = 3600000;
+const naiveMs = (y: number, mo: number, d: number, h: number, mi: number) => Date.UTC(y, mo - 1, d, h, mi);
+const nowNaiveMs = () => new Date(`${nowRomeNaive().slice(0, 16)}:00Z`).getTime();
+
+/** "27/03/2026 ore 17:24", "27/03/2026, 17:24", "27/03/2026 17:24" -> istante (ora italiana, in ms), o null. */
+export function parseUpdateMs(s: string | undefined | null): number | null {
+  const m = (s ?? '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4}).*?(\d{1,2}):(\d{2})/);
+  return m ? naiveMs(+m[3], +m[2], +m[1], +m[4], +m[5]) : null;
+}
+
+/** Ore trascorse dall'ultimo aggiornamento della stazione; null se non leggibile. */
+export function dataAgeHours(lastUpdate: string | undefined | null): number | null {
+  const t = parseUpdateMs(lastUpdate);
+  return t == null ? null : (nowNaiveMs() - t) / HOUR;
+}
+
+/** Ore trascorse dalla raffica (ora HH:MM del giorno dell'ultimo aggiornamento); null se non leggibile. */
+function gustAgeHours(todayTime: string | undefined, lastUpdate: string): number | null {
+  const u = parseUpdateMs(lastUpdate);
+  const m = (todayTime ?? '').match(/(\d{1,2}):(\d{2})/);
+  if (u == null || !m) return null;
+  const upd = new Date(u);
+  let g = naiveMs(upd.getUTCFullYear(), upd.getUTCMonth() + 1, upd.getUTCDate(), +m[1], +m[2]);
+  if (g > u + 5 * 60000) g -= 24 * HOUR; // l'ora è successiva all'aggiornamento: era il giorno prima
+  return (nowNaiveMs() - g) / HOUR;
+}
+
 
 export type AlertSeverity = 'warning' | 'high' | 'critical';
 
@@ -87,6 +121,9 @@ export function generateWindAlerts(stations: WeatherStation[]): WindAlert[] {
 
   for (const station of stations) {
     const { wind } = station;
+    // Dati vecchi (stazione ferma): nessun avviso, né per il vento attuale né per le raffiche
+    const age = dataAgeHours(station.lastUpdate);
+    if (age != null && age > MAX_DATA_AGE_HOURS) continue;
 
     // Current wind speed
     const currentThreshold = getWindThreshold(wind.speed);
@@ -106,7 +143,8 @@ export function generateWindAlerts(stations: WeatherStation[]): WindAlert[] {
 
     // Today's max gust
     const gustThreshold = getWindThreshold(wind.gusts.today);
-    if (gustThreshold) {
+    const gustAge = gustAgeHours(wind.gusts.todayTime, station.lastUpdate);
+    if (gustThreshold && (gustAge == null || gustAge <= MAX_GUST_AGE_HOURS)) {
       const isRecent = isWithinMinutes(wind.gusts.todayTime, 30, station.lastUpdate);
       alerts.push({
         id: `${station.id}-gust`,
@@ -145,6 +183,8 @@ export function generateHydroAlerts(hydrometers: Hydrometer[]): HydroAlert[] {
   for (const hydro of hydrometers) {
     const { history } = hydro;
     if (history.length < 5) continue;
+    const age = dataAgeHours(hydro.lastUpdate);
+    if (age != null && age > MAX_DATA_AGE_HOURS) continue;
 
     // Last 30 min readings (assuming 15-min intervals → ~2 readings)
     const recent30 = history.slice(-2);
