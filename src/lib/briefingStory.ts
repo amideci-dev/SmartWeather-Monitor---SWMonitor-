@@ -1,4 +1,5 @@
 import { Board } from '@/lib/board';
+import { tileStyle } from '@/lib/tileStyle';
 
 const W = 1080, H = 1920;
 const n1 = (v: number | null | undefined, d = 1) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d).replace('.', ',').replace('-', '−'));
@@ -73,8 +74,9 @@ export async function renderStory(b: Board): Promise<Blob> {
 
   const tile = (x: number, yy: number, w: number, h: number, t: { title: string; value: string; sub?: string }) => {
     rr(c, x, yy, w, h, 28); c.fillStyle = 'rgba(255,255,255,0.08)'; c.fill();
+    const ac = tileStyle(t.title)?.hex; if (ac) { c.fillStyle = ac; c.fillRect(x, yy + 22, 8, h - 44); }
     c.fillStyle = '#7fc4ff'; c.font = `700 26px ${font}`; c.fillText(t.title.toUpperCase(), x + 28, yy + 48);
-    c.fillStyle = '#fff'; c.font = `800 54px ${font}`;
+    c.fillStyle = tileStyle(t.title)?.hex ?? '#fff'; c.font = `800 54px ${font}`;
     let v = t.value; while (c.measureText(v).width > w - 56 && v.length > 3) v = `${v.slice(0, -2)}…`;
     c.fillText(v, x + 28, yy + 118);
     c.fillStyle = 'rgba(255,255,255,0.75)'; c.font = `500 28px ${font}`;

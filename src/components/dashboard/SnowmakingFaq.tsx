@@ -1,14 +1,16 @@
+import { HelpCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { DEFAULT_THRESHOLDS } from '@/lib/snowmaking';
 
 const fmt = (n: number) => String(n).replace('.', ',').replace('-', '−');
 
 /** Domande frequenti su bulbo umido, soglie e produzione di neve (fonti: TechnoAlpin, MeteoSki, AINEVA, MeteoSvizzera). */
-export function SnowmakingFaq() {
+function SnowmakingFaqContent() {
   const t = DEFAULT_THRESHOLDS;
   return (
     <div className="space-y-1">
-      <p className="text-xs font-semibold text-muted-foreground">Domande frequenti</p>
       <Accordion type="multiple" className="rounded-lg border px-3">
         <AccordionItem value="bulbo">
           <AccordionTrigger className="text-left text-sm">Cos'è il bulbo umido?</AccordionTrigger>
@@ -124,5 +126,26 @@ export function SnowmakingFaq() {
         </AccordionItem>
       </Accordion>
     </div>
+  );
+}
+
+/** Pulsante che apre le domande frequenti in un pannello flottante: non occupa spazio nella scheda. */
+export function SnowmakingFaq() {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="w-full gap-2 text-xs sm:w-auto">
+          <HelpCircle className="h-4 w-4" />
+          Domande frequenti su bulbo umido e neve
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Bulbo umido e produzione di neve</DialogTitle>
+          <DialogDescription className="text-xs">Termini, soglie e fatti principali.</DialogDescription>
+        </DialogHeader>
+        <SnowmakingFaqContent />
+      </DialogContent>
+    </Dialog>
   );
 }

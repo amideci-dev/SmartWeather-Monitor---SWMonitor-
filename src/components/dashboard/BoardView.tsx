@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Board, MAX_TILES } from '@/lib/board';
+import { tileStyle } from '@/lib/tileStyle';
 
 const n = (v: number | null | undefined, d = 1) => {
   if (v == null || !Number.isFinite(v)) return '—';
@@ -17,19 +18,24 @@ const FS = {
   mid: { fontSize: 'clamp(0.9rem, 2.6vh, 2rem)' },
 } as const;
 
-function Block({ children, w = 1, grid = false }: { children: ReactNode; w?: 1 | 2; grid?: boolean }) {
+function Block({ children, w = 1, grid = false, accent = '' }: { children: ReactNode; w?: 1 | 2; grid?: boolean; accent?: string }) {
   return (
-    <div className={`flex min-h-[7rem] min-w-0 flex-col justify-center overflow-hidden rounded-2xl border bg-card p-[1.4vh] md:min-h-0 md:basis-0 ${w === 2 ? 'col-span-2' : ''} ${grid ? '' : w === 2 ? 'md:flex-[2]' : 'md:flex-1'}`}>
+    <div className={`flex min-h-[7rem] min-w-0 flex-col justify-center overflow-hidden rounded-2xl border bg-card p-[1.4vh] md:min-h-0 md:basis-0 ${accent} ${w === 2 ? 'col-span-2' : ''} ${grid ? '' : w === 2 ? 'md:flex-[2]' : 'md:flex-1'}`}>
       {children}
     </div>
   );
 }
 
 function Tile({ title, value, sub, grid }: { title: string; value: string; sub?: string; grid?: boolean }) {
+  const st = tileStyle(title);
+  const Icon = st?.icon;
   return (
-    <Block grid={grid}>
-      <p className="truncate font-semibold uppercase tracking-wide text-muted-foreground" style={FS.label}>{title}</p>
-      <p className="truncate font-extrabold leading-none tabular-nums" style={FS.value}>{value}</p>
+    <Block grid={grid} accent={st ? `border-l-4 ${st.border}` : ''}>
+      <p className="flex items-center gap-[0.8vh] truncate font-semibold uppercase tracking-wide text-muted-foreground" style={FS.label}>
+        {Icon && <Icon className={`shrink-0 ${st!.text}`} style={{ width: 'clamp(0.8rem, 2vh, 1.4rem)', height: 'clamp(0.8rem, 2vh, 1.4rem)' }} aria-hidden />}
+        <span className="truncate">{title}</span>
+      </p>
+      <p className={`truncate font-extrabold leading-none tabular-nums ${st?.text ?? ''}`} style={FS.value}>{value}</p>
       {sub && <p className="mt-[0.4vh] truncate text-muted-foreground" style={FS.sub}>{sub}</p>}
     </Block>
   );
