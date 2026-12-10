@@ -3,8 +3,8 @@ import { nowRomeNaive } from '@/lib/localForecast';
 
 /** Oltre queste ore i dati di una stazione non generano più avvisi (stazione ferma o dato non aggiornato). */
 export const MAX_DATA_AGE_HOURS = 3;
-/** Una raffica "di oggi" resta nell'elenco solo per queste ore dopo che è avvenuta. */
-export const MAX_GUST_AGE_HOURS = 12;
+/** Una raffica resta nell'elenco solo per queste ore dopo che è avvenuta (e solo se se ne conosce l'ora). */
+export const MAX_GUST_AGE_HOURS = 3;
 
 const HOUR = 3600000;
 const naiveMs = (y: number, mo: number, d: number, h: number, mi: number) => Date.UTC(y, mo - 1, d, h, mi);
@@ -144,7 +144,7 @@ export function generateWindAlerts(stations: WeatherStation[]): WindAlert[] {
     // Today's max gust
     const gustThreshold = getWindThreshold(wind.gusts.today);
     const gustAge = gustAgeHours(wind.gusts.todayTime, station.lastUpdate);
-    if (gustThreshold && (gustAge == null || gustAge <= MAX_GUST_AGE_HOURS)) {
+    if (gustThreshold && gustAge != null && gustAge <= MAX_GUST_AGE_HOURS) {
       const isRecent = isWithinMinutes(wind.gusts.todayTime, 30, station.lastUpdate);
       alerts.push({
         id: `${station.id}-gust`,
