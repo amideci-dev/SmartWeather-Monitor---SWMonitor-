@@ -645,6 +645,27 @@ export const mockStations: WeatherStation[] = [
       gusts: { lastHour: 1.6, today: 1.6, todayTime: '22:20' },
     },
   },
+  // Stazioni personali Weather Underground del fondovalle di Primiero (valori reali solo dal collector)
+  ...[
+    { id: 'nogarili', name: 'Transacqua Nogarili', location: 'Transacqua · Nogarili', altitude: 780, lat: 46.170, lng: 11.836, wu: 'ITRENTOT4' },
+    { id: 'bersaglieri', name: 'Transacqua Via dei Bersaglieri', location: 'Transacqua · Via dei Bersaglieri', altitude: 740, lat: 46.174, lng: 11.836, wu: 'IPRIMI6' },
+    { id: 'siror', name: 'Siror', location: 'Siror', altitude: 770, lat: 46.190, lng: 11.831, wu: 'IPRIMIER2' },
+    { id: 'valcanali', name: 'Val Canali', location: 'Val Canali', altitude: 800, lat: 46.208, lng: 11.853, wu: 'IPRIMI5' },
+  ].map((c): WeatherStation => ({
+    id: c.id, name: c.name, location: c.location, altitude: c.altitude, lat: c.lat, lng: c.lng,
+    source: 'wunderground', lastUpdate: '',
+    urls: { weather: `https://www.wunderground.com/dashboard/pws/${c.wu}` },
+    weather: {
+      condition: '—', conditionIcon: '—', temperature: 0, temperatureTrend: 'stable', temperatureTrendValue: 0,
+      humidity: 0, humidityTrend: 'stable', humidityTrendValue: 0, dewPoint: null, perceivedTemp: null, wetBulb: null,
+      rainIntensity: 0, pressure: null, pressureTrend: 'stable', pressureTrendValue: 0,
+      dailyExtremes: { tempMin: 0, tempMinTime: '—', tempMax: 0, tempMaxTime: '—', maxGust: 0, maxGustTime: '—', dailyRain: 0, maxRainIntensity: 0 },
+    },
+    wind: {
+      direction: '—', directionDegrees: 0, speed: 0, beaufort: 0, beaufortDescription: '—', windChill: null, feelsLike: null,
+      averages: { min10: 0, min15: 0, min30: 0, min60: 0 }, gusts: { lastHour: 0, today: 0, todayTime: '—' },
+    },
+  })),
 ];
 
 export const mockHydrometers: Hydrometer[] = [

@@ -10,6 +10,8 @@ function groupOf(key: string): { id: string; label: string } {
   const m = key.match(/^(html|xml|av|wd|rw):(.+)$/);
   if (m) return { id: m[2], label: NAMES.get(m[2]) ?? m[2] };
   if (key === 'wx' || key === 'wx4') return { id: 'rosetta', label: NAMES.get('rosetta') ?? 'Funivia Rosetta' };
+  const w = key.match(/^wu:(.+)$/);
+  if (w) return { id: w[1], label: NAMES.get(w[1]) ?? w[1] };
   if (key === 'wu') return { id: 'croderosse', label: NAMES.get('croderosse') ?? 'Crode Rosse' };
   if (key.startsWith('hy:')) return { id: '_hy', label: 'Idrometri' };
   if (key.startsWith('sn:')) return { id: '_sn', label: 'Neve' };

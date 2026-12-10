@@ -4,6 +4,7 @@ import { mockSnowStations } from '@/data/mockSnow';
 
 interface LiveStationData {
   id: string;
+  altitude?: number | null;
   unreachable: boolean;
   noData?: boolean;
   lastUpdate?: string;
@@ -65,6 +66,7 @@ export function mergeStationsWithLiveData(
       ...mock,
       unreachable: false,
       noData: false,
+      altitude: typeof live.altitude === 'number' && live.altitude > 0 ? live.altitude : mock.altitude,
       lastUpdate: live.lastUpdate || mock.lastUpdate,
       weather: liveWeather
         ? {

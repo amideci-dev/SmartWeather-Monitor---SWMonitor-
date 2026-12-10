@@ -19,5 +19,9 @@ export const STATION_SOURCES: Record<string, StationSourceInfo> = {
   passovalles: { provider: 'MeteoTrentino (PAT)', detail: 'Stazione ufficiale della Provincia autonoma di Trento (T0104), dato aperto.', url: 'https://www.meteotrentino.it/' },
   calaita: { provider: 'MeteoTrentino (PAT)', detail: 'Stazione ufficiale della Provincia autonoma di Trento (T0429), dato aperto.', url: 'https://www.meteotrentino.it/' },
   arpavpale: { provider: 'ARPAV Veneto', detail: 'Stazione nivologica ARPAV n. 641 (Taibon Agordino), feed XML in licenza CC BY 4.0. Dati non validati, medie su 30 minuti, nessuna raffica.', url: 'https://www.arpa.veneto.it/previsioni/it/html/meteo-dati' },
+  nogarili: { provider: 'Weather Underground', detail: 'Stazione personale (ITRENTOT4, Transacqua Nogarili) pubblicata su Weather Underground.', url: 'https://www.wunderground.com/dashboard/pws/ITRENTOT4' },
+  bersaglieri: { provider: 'Weather Underground', detail: 'Stazione personale (IPRIMI6, Transacqua Via dei Bersaglieri) pubblicata su Weather Underground.', url: 'https://www.wunderground.com/dashboard/pws/IPRIMI6' },
+  siror: { provider: 'Weather Underground', detail: 'Stazione personale (IPRIMIER2, Siror) pubblicata su Weather Underground.', url: 'https://www.wunderground.com/dashboard/pws/IPRIMIER2' },
+  valcanali: { provider: 'Weather Underground', detail: 'Stazione personale (IPRIMI5, Val Canali) pubblicata su Weather Underground.', url: 'https://www.wunderground.com/dashboard/pws/IPRIMI5' },
   croderosse: { provider: 'Weather Underground', detail: 'Stazione personale (IPRIMI4) pubblicata su Weather Underground.', url: 'https://www.wunderground.com/dashboard/pws/IPRIMI4' },
 };

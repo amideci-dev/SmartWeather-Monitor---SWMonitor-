@@ -34,6 +34,13 @@ const HTML_STATIONS = [
   ['id' => 'rosetta', 'slug' => 'funivia'],
   ['id' => 'paradiso', 'slug' => 'paradiso'],
 ];
+// Altre stazioni personali su Weather Underground (stessa chiave API della stazione Crode Rosse)
+const WU_EXTRA = [
+  ['id' => 'nogarili', 'wu' => 'ITRENTOT4'],
+  ['id' => 'bersaglieri', 'wu' => 'IPRIMI6'],
+  ['id' => 'siror', 'wu' => 'IPRIMIER2'],
+  ['id' => 'valcanali', 'wu' => 'IPRIMI5'],
+];
 const HYDROMETERS = [
   ['id' => 'sanmartino', 'sensorId' => '28240'],
   ['id' => 'fieraprimiero', 'sensorId' => '11768'],
@@ -491,7 +498,7 @@ function parse_rosetta(string $wx, string $wx4, string $id): array {
 }
 
 // ─── Weather Underground (Crode Rosse) ───
-function parse_wu(string $json): array {
+function parse_wu(string $json, string $id = 'croderosse'): array {
   $data = json_decode($json, true);
   $obs = $data['observations'][0] ?? null;
   if (!$obs) throw new RuntimeException('No observations');
@@ -502,7 +509,8 @@ function parse_wu(string $json): array {
   $wspd = $m['windSpeed'] ?? 0;
   $bf = speedToBeaufort((float)$wspd);
   return [
-    'id' => 'croderosse', 'unreachable' => false, 'lastUpdate' => $lastUpdate,
+    'id' => $id, 'unreachable' => false, 'lastUpdate' => $lastUpdate,
+    'altitude' => isset($m['elev']) && is_numeric($m['elev']) && $m['elev'] > 0 ? (int)round($m['elev']) : null,
     'weather' => [
       'condition' => 'Sereno', 'conditionIcon' => '☀️', 'temperature' => $temp,
       'temperatureTrend' => 'stable', 'temperatureTrendValue' => 0,
@@ -902,6 +910,7 @@ function build_urls(): array {
   foreach (SNOW_STATIONS as $c) $urls['sn:' . $c['id']] = "https://dati.meteotrentino.it/service.asmx/rilieviNeveStagionaliUnaStazioneValangheJson?stagione=$season&camponeve={$c['campo']}";
   $urls['alert'] = ALERT_PAGE;
   foreach (DOLINE_SITES as $c) $urls['dl:' . $c['id']] = dolina_url($c);
+  if (WU_API_KEY !== '') foreach (WU_EXTRA as $c) $urls['wu:' . $c['id']] = 'https://api.weather.com/v2/pws/observations/current?stationId=' . urlencode($c['wu']) . '&format=json&units=m&apiKey=' . urlencode(WU_API_KEY);
   foreach (LOCAL_FORECASTS as $c) $urls['fc:' . $c['id']] = 'https://meteo.report/var/data/forecasts/' . $c['file'] . '.json';
   foreach (WIND_WIDGETS as $id => $u) $urls['wd:' . $id] = $u;
   foreach (RAIN_WIDGETS as $id => $u) $urls['rw:' . $id] = $u;
@@ -970,6 +979,12 @@ function collect(): array {
   $wu = isset($r['wu'])
     ? $safe('croderosse', fn() => parse_wu(body_of($r['wu'])))
     : ['id' => 'croderosse', 'unreachable' => true, 'error' => 'WU_API_KEY non impostata'];
+  $wuX = [];
+  foreach (WU_EXTRA as $c) {
+    $wuX[] = isset($r['wu:' . $c['id']])
+      ? $safe($c['id'], fn() => parse_wu(body_of($r['wu:' . $c['id']]), $c['id']))
+      : ['id' => $c['id'], 'unreachable' => true, 'error' => 'WU_API_KEY non impostata'];
+  }
   $hy = []; foreach (HYDROMETERS as $c) $hy[] = $safe($c['id'], fn() => parse_hydro(body_of($r['hy:' . $c['id']]), $c));
   $sn = []; foreach (SNOW_STATIONS as $c) $sn[] = $safe($c['id'], fn() => parse_snow(body_of($r['sn:' . $c['id']]), $c));
   foreach ($arpavSnow as $a) $sn[] = $a;
@@ -994,7 +1009,7 @@ function collect(): array {
 
   return [
     'success' => true, 'timestamp' => gmdate('c'),
-    'stations' => array_merge($html, $xml, [$wu]),
+    'stations' => array_merge($html, $xml, [$wu], $wuX),
     'hydrometers' => $hy, 'snowStations' => $sn, 'alert' => $alert, 'localForecasts' => $fc,
     'doline' => ['pageUrl' => DOLINE_PAGE, 'sites' => $dl], 'avalanche' => $avalanche,
   ];

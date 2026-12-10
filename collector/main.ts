@@ -597,11 +597,18 @@ async function fetchHtmlStation(config: typeof HTML_STATIONS[0]) {
 }
 
 // ─── WeatherUnderground ───
-async function fetchWunderground() {
+const WU_EXTRA = [
+  { id: 'nogarili', wu: 'ITRENTOT4' },
+  { id: 'bersaglieri', wu: 'IPRIMI6' },
+  { id: 'siror', wu: 'IPRIMIER2' },
+  { id: 'valcanali', wu: 'IPRIMI5' },
+];
+
+async function fetchWunderground(stationId = WU_STATION_ID, outId = 'croderosse') {
   try {
     if (!WU_API_KEY) throw new Error('WU_API_KEY not set');
     const res = await fetch(
-      `https://api.weather.com/v2/pws/observations/current?stationId=${WU_STATION_ID}&format=json&units=m&apiKey=${WU_API_KEY}`,
+      `https://api.weather.com/v2/pws/observations/current?stationId=${stationId}&format=json&units=m&apiKey=${WU_API_KEY}`,
       { signal: AbortSignal.timeout(10000) }
     );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -615,9 +622,10 @@ async function fetchWunderground() {
     });
 
     return {
-      id: 'croderosse',
+      id: outId,
       unreachable: false,
       lastUpdate,
+      altitude: typeof metric.elev === 'number' && metric.elev > 0 ? Math.round(metric.elev) : null,
       weather: {
         condition: 'Sereno',
         conditionIcon: '☀️',
@@ -665,7 +673,7 @@ async function fetchWunderground() {
     };
   } catch (e) {
     console.error('Error fetching WeatherUnderground:', e);
-    return { id: 'croderosse', unreachable: true, error: String(e) };
+    return { id: outId, unreachable: true, error: String(e) };
   }
 }
 
@@ -1167,9 +1175,10 @@ async function collect() {
   for (const x of xmlResults as Record<string, unknown>[]) {
     if ('_snow' in x) { if (x._snow) arpavSnow.push(x._snow); delete x._snow; }
   }
-  const [htmlResults, wuResult, hydroResults, snowResults, alertResult, localForecasts, doline, avalanche] = await Promise.all([
+  const [htmlResults, wuResult, wuExtraResults, hydroResults, snowResults, alertResult, localForecasts, doline, avalanche] = await Promise.all([
     Promise.all(HTML_STATIONS.map(fetchHtmlStation)),
     fetchWunderground(),
+    Promise.all(WU_EXTRA.map((c) => fetchWunderground(c.wu, c.id))),
     Promise.all(HYDROMETERS.map(fetchHydrometer)),
     Promise.all(SNOW_STATIONS.map(fetchSnowStation)),
     fetchAlert(),
@@ -1180,7 +1189,7 @@ async function collect() {
   return {
     success: true,
     timestamp: new Date().toISOString(),
-    stations: [...htmlResults, ...xmlResults, wuResult],
+    stations: [...htmlResults, ...xmlResults, wuResult, ...wuExtraResults],
     hydrometers: hydroResults,
     snowStations: [...snowResults, ...arpavSnow],
     alert: alertResult,
