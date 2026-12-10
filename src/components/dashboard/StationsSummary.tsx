@@ -201,12 +201,18 @@ function StationsGrid({ stations, onSelectStation }: { stations: WeatherStation[
   );
 }
 
+/** Stazioni del fondovalle: sempre in fondo all'elenco, sotto un separatore. */
+const FONDOVALLE_IDS = ['calaita', 'nogarili', 'bersaglieri', 'siror', 'valcanali'];
+
 export function StationsSummary({ stations, onSelectStation, highlightIds = [] }: StationsSummaryProps) {
   const [othersOpen, setOthersOpen] = useState(false);
-  const primary = highlightIds.length
-    ? highlightIds.map((id) => stations.find((s) => s.id === id)).filter((s): s is WeatherStation => !!s)
-    : stations;
-  const others = highlightIds.length ? stations.filter((s) => !highlightIds.includes(s.id)) : [];
+  const valley = FONDOVALLE_IDS.map((id) => stations.find((s) => s.id === id)).filter((s): s is WeatherStation => !!s);
+  const notValley = stations.filter((s) => !FONDOVALLE_IDS.includes(s.id));
+  const hl = highlightIds.filter((id) => !FONDOVALLE_IDS.includes(id));
+  const primary = hl.length
+    ? hl.map((id) => notValley.find((s) => s.id === id)).filter((s): s is WeatherStation => !!s)
+    : notValley;
+  const others = hl.length ? notValley.filter((s) => !hl.includes(s.id)) : [];
 
   return (
     <div className="space-y-4">
@@ -223,6 +229,16 @@ export function StationsSummary({ stations, onSelectStation, highlightIds = [] }
             <StationsGrid stations={others} onSelectStation={onSelectStation} />
           </CollapsibleContent>
         </Collapsible>
+      )}
+      {valley.length > 0 && (
+        <>
+          <div className="flex items-center gap-3 pt-2" role="separator" aria-label="Fondovalle Primiero">
+            <div className="h-px flex-1 bg-border" />
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Fondovalle Primiero</h2>
+            <div className="h-px flex-1 bg-border" />
+          </div>
+          <StationsGrid stations={valley} onSelectStation={onSelectStation} />
+        </>
       )}
     </div>
   );
