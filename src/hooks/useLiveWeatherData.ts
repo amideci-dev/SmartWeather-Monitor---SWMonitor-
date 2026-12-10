@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { LiveAlert } from '@/data/mockAlert';
+import { beginCollect, endCollect } from '@/lib/collectState';
 import { LocalForecast } from '@/types/localForecast';
 
 export interface DolinaSite {
@@ -128,13 +129,14 @@ export function useManualRefresh() {
   const refresh = useCallback(async () => {
     const url = import.meta.env.VITE_API_URL;
     setBusy(true);
+    beginCollect(true);
     try {
       if (url) {
         await fetchJsonPassingChallenge(`${url}${url.includes('?') ? '&' : '?'}refresh=1`, 110000).catch(() => undefined);
       }
       await qc.invalidateQueries({ queryKey: ['live-weather-data'] });
       await qc.invalidateQueries({ queryKey: ['ensemble-forecast'] });
-    } finally { setBusy(false); }
+    } finally { setBusy(false); endCollect(); }
   }, [qc]);
   return { refresh, isRefreshing };
 }
@@ -157,10 +159,11 @@ export function useLiveWeatherData() {
     const url = import.meta.env.VITE_API_URL;
     if (!stale || !url || refreshing || Date.now() - lastTry < 180_000) return;
     refreshing = true; lastTry = Date.now();
+    beginCollect(false);
     fetchJsonPassingChallenge(`${url}${url.includes('?') ? '&' : '?'}refresh=1`, 110000)
       .then(() => qc.invalidateQueries({ queryKey: ['live-weather-data'] }))
       .catch(() => undefined)
-      .finally(() => { refreshing = false; });
+      .finally(() => { refreshing = false; endCollect(); });
   }, [stale, qc, query.dataUpdatedAt]);
   return query;
 }

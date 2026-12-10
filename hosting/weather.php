@@ -56,12 +56,35 @@ function to_utf8(string $s): string {
   return mb_check_encoding($s, 'UTF-8') ? $s : mb_convert_encoding($s, 'UTF-8', 'Windows-1252');
 }
 
+// ─── Avanzamento della raccolta (letto dal sito con ?progress=1 per l'overlay di caricamento) ───
+$SWM_PROG = null;
+function swm_prog_file(): string { return __DIR__ . '/weather-progress.json'; }
+function swm_prog_write(array $p): void { @file_put_contents(swm_prog_file(), json_encode($p), LOCK_EX); }
+function swm_prog_start(array $keys, float $expected): void {
+  global $SWM_PROG;
+  $SWM_PROG = ['running' => true, 'startedAt' => time(), 'expected' => $expected, 'keys' => array_values(array_map('strval', $keys)), 'done' => []];
+  swm_prog_write($SWM_PROG);
+}
+function swm_prog_done(string $k): void {
+  global $SWM_PROG;
+  if (!$SWM_PROG || in_array($k, $SWM_PROG['done'], true) || !in_array($k, $SWM_PROG['keys'], true)) return;
+  $SWM_PROG['done'][] = $k;
+  swm_prog_write($SWM_PROG);
+}
+function swm_prog_end(): void {
+  global $SWM_PROG;
+  if (!$SWM_PROG) return;
+  $SWM_PROG['running'] = false; $SWM_PROG['finishedAt'] = time();
+  swm_prog_write($SWM_PROG);
+  $SWM_PROG = null;
+}
+
 /** Scarica un URL alla volta (alcuni hosting, come InfinityFree, disattivano curl_multi). */
 function fetch_sequential(array $urls): array {
   $out = [];
   $t0 = microtime(true);
   foreach ($urls as $k => $u) {
-    if (microtime(true) - $t0 > 60) { $out[$k] = ['body' => '', 'code' => 0, 'err' => 'tempo massimo raccolta superato', 'ms' => 0]; continue; }
+    if (microtime(true) - $t0 > 60) { $out[$k] = ['body' => '', 'code' => 0, 'err' => 'tempo massimo raccolta superato', 'ms' => 0]; swm_prog_done((string)$k); continue; }
     $t1 = microtime(true);
     $ch = curl_init($u);
     curl_setopt_array($ch, [
@@ -72,6 +95,7 @@ function fetch_sequential(array $urls): array {
     $body = curl_exec($ch);
     $out[$k] = ['body' => $body === false ? '' : (string)$body, 'code' => (int)curl_getinfo($ch, CURLINFO_HTTP_CODE), 'err' => curl_error($ch), 'ms' => (int)round((microtime(true) - $t1) * 1000)];
     curl_close($ch);
+    swm_prog_done((string)$k);
   }
   return $out;
 }
@@ -106,6 +130,7 @@ function fetch_all(array $urls): array {
     curl_close($ch);
   }
   curl_multi_close($mh);
+  foreach ($out as $k => $_) swm_prog_done((string)$k);
   return $out;
 }
 
@@ -886,6 +911,7 @@ function build_urls(): array {
 function collect(): array {
   @set_time_limit(90);
   $urls = build_urls();
+  swm_prog_start(array_keys($urls), (float)($GLOBALS['swm_expected'] ?? 25));
   $avDates = avalanche_dates();
 
   $r = fetch_all($urls);
@@ -992,6 +1018,8 @@ function refresh_cache(string $file): ?string {
   };
   try {
     $log('raccolta avviata');
+    $pv = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+    $GLOBALS['swm_expected'] = (float)($pv['collectSeconds'] ?? 25);
     $data = collect();
     $data['collectSeconds'] = round(microtime(true) - $t0, 1);
     // Una stazione che stavolta non risponde (o risponde vuota) tiene l'ultimo dato buono per al massimo 3 ore:
@@ -1020,6 +1048,7 @@ function refresh_cache(string $file): ?string {
     $log('ERRORE ' . $e->getMessage());
     throw $e;
   } finally {
+    swm_prog_end();
     flock($lock, LOCK_UN);
     fclose($lock);
   }
@@ -1031,6 +1060,15 @@ function main(): void {
   header('Access-Control-Allow-Origin: ' . ALLOWED_ORIGIN);
   header('Cache-Control: no-cache');
   $age = is_file($file) ? time() - filemtime($file) : PHP_INT_MAX;
+
+  // Avanzamento della raccolta in corso (per l'overlay di caricamento del sito)
+  if (isset($_GET['progress'])) {
+    $pf = swm_prog_file();
+    $j = is_file($pf) ? json_decode((string)file_get_contents($pf), true) : null;
+    if (is_array($j) && !empty($j['running']) && time() - (int)($j['startedAt'] ?? 0) > 150) $j['running'] = false; // raccolta interrotta
+    echo json_encode($j ?: ['running' => false]);
+    return;
+  }
 
   // Richiesta dedicata dal sito (tasto aggiorna o copia vecchia): raccoglie subito, anche se la copia è recente,
   // e aspetta la fine (il visitatore resta collegato, quindi l'hosting non la interrompe). Al massimo una ogni 20 s.

@@ -29,6 +29,7 @@ import { stationWebcams } from '@/data/mockWebcams';
 import { generateWindAlerts, generateHydroAlerts, StationAlert } from '@/lib/windAlerts';
 import { notifyNewAlerts } from '@/lib/notifications';
 import { useLiveWeatherData, useManualRefresh } from '@/hooks/useLiveWeatherData';
+import { CollectOverlay } from '@/components/dashboard/CollectOverlay';
 import { mergeStationsWithLiveData, mergeHydrometersWithLiveData, mergeSnowWithLiveData } from '@/lib/mergeData';
 import { ForecastDashboard } from '@/components/forecast/ForecastDashboard';
 import { SiteFooter } from '@/components/layout/SiteFooter';
@@ -536,6 +537,7 @@ const Index = () => {
       <SiteFooter onTutorial={() => setTourOpen(true)} />
       <div className="h-14 shrink-0 md:hidden" aria-hidden />
 
+      <CollectOverlay />
       <InstallPrompt />
       <GuidedTour
         open={tourOpen}
