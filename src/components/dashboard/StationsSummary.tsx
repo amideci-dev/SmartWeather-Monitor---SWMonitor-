@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Thermometer, Wind, Droplets, Gauge, Mountain, ArrowRight, Sun, X, AlertTriangle, ChevronDown } from 'lucide-react';
+import { Thermometer, Wind, Droplets, Gauge, Mountain, ArrowRight, Sun, X, AlertTriangle, ChevronDown, Star } from 'lucide-react';
+import { usePreferences } from '@/lib/preferences';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -204,7 +205,10 @@ function StationsGrid({ stations, onSelectStation }: { stations: WeatherStation[
 /** Stazioni del fondovalle: sempre in fondo all'elenco, sotto un separatore. */
 export const FONDOVALLE_IDS = ['calaita', 'nogarili', 'bersaglieri', 'siror', 'valcanali'];
 
-export function StationsSummary({ stations, onSelectStation, highlightIds = [] }: StationsSummaryProps) {
+export function StationsSummary({ stations: allStations, onSelectStation, highlightIds = [] }: StationsSummaryProps) {
+  const { prefs } = usePreferences();
+  const fav = allStations.find((s) => s.id === prefs.favorite) ?? null;
+  const stations = fav ? allStations.filter((s) => s.id !== fav.id) : allStations;
   const [othersOpen, setOthersOpen] = useState(false);
   const valley = FONDOVALLE_IDS.map((id) => stations.find((s) => s.id === id)).filter((s): s is WeatherStation => !!s);
   const notValley = stations.filter((s) => !FONDOVALLE_IDS.includes(s.id));
@@ -216,6 +220,12 @@ export function StationsSummary({ stations, onSelectStation, highlightIds = [] }
 
   return (
     <div className="space-y-4">
+      {fav && (
+        <div className="space-y-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-warning"><Star className="h-3.5 w-3.5 fill-current" />Stazione preferita</p>
+          <StationsGrid stations={[fav]} onSelectStation={onSelectStation} />
+        </div>
+      )}
       <StationsGrid stations={primary} onSelectStation={onSelectStation} />
       {others.length > 0 && (
         <Collapsible open={othersOpen} onOpenChange={setOthersOpen}>

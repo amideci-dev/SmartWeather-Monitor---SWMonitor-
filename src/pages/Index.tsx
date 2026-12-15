@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { ClipboardList, Radio, Waves, Mountain, LayoutGrid, Snowflake, Camera, RefreshCw, X, Activity, CloudSun } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -40,6 +40,8 @@ import { ProfileSettings } from '@/components/layout/ProfileSettings';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { InstallPrompt } from '@/components/layout/InstallPrompt';
 import { SnowmakingCard } from '@/components/dashboard/SnowmakingCard';
+import { StationFocus } from '@/components/dashboard/StationFocus';
+import { FavoriteStar } from '@/components/dashboard/FavoriteStar';
 import { DolineSection } from '@/components/dashboard/DolineSection';
 import { LightningMap } from '@/components/dashboard/LightningMap';
 import { AvalancheCard } from '@/components/dashboard/AvalancheCard';
@@ -76,6 +78,8 @@ const Index = () => {
   const monitorParam = useMemo(() => new URLSearchParams(window.location.search).get('monitor'), []);
   const [activeView, setActiveView] = useState<DashboardView>(monitorParam ? 'briefing' : 'situazione');
   const [activeStation, setActiveStation] = useState<string | null>(null);
+  // Stazione aperta da sola nella scheda Innevamento (profilo piste)
+  const [focusId, setFocusId] = useState<string | null>(null);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [mobileMapOpen, setMobileMapOpen] = useState(false);
   const [mobileMapTab, setMobileMapTab] = useState<'mappa' | 'radar' | 'fulmini'>('mappa');
@@ -179,6 +183,20 @@ const Index = () => {
   const handleSelectStation = useCallback((id: string) => {
     setActiveStation(id);
   }, []);
+
+  const scrollToSnow = () => requestAnimationFrame(() => document.getElementById('innevamento')?.scrollIntoView({ block: 'start' }));
+  const openFocus = useCallback((id: string) => { setFocusId(id); scrollToSnow(); }, []);
+  const closeFocus = useCallback(() => { setFocusId(null); scrollToSnow(); }, []);
+  const focusStation = focusId ? pisteStations.find((s) => s.id === focusId) ?? null : null;
+
+  // La stazione preferita si apre da sola, una volta, all'avvio
+  const favApplied = useRef(false);
+  useEffect(() => {
+    if (favApplied.current || !prefs.favorite) return;
+    if (!pisteStations.some((s) => s.id === prefs.favorite)) return;
+    favApplied.current = true;
+    setFocusId(prefs.favorite);
+  }, [prefs.favorite, pisteStations]);
 
   return (
     <div className="h-screen bg-background flex flex-col overflow-hidden">
@@ -337,6 +355,7 @@ const Index = () => {
                 <div className="flex items-center gap-2 mb-4">
                   <Mountain className="h-5 w-5 text-primary" />
                   <h2 className="text-lg font-bold">Dettaglio Stazione</h2>
+                  <FavoriteStar stationId={station.id} className="ml-auto" />
                 </div>
 
                 {/* Selettore stazione: menù a tendina, il fondovalle in fondo */}
@@ -407,7 +426,11 @@ const Index = () => {
             {/* ─── Innevamento programmato (profilo Piste) ─── */}
             {!sec('innevamento').hidden && (
               <section id="innevamento" data-tour="innevamento" style={{ order: sec('innevamento').order }}>
-                <SnowmakingCard stations={pisteStations} onSelectStation={handleSelectStation} />
+                {focusStation ? (
+                  <StationFocus station={focusStation} onBack={closeFocus} backLabel="Tutte le stazioni di pista" />
+                ) : (
+                  <SnowmakingCard stations={pisteStations} onSelectStation={openFocus} />
+                )}
               </section>
             )}
 

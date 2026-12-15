@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Droplets, Settings2, Snowflake, Thermometer } from 'lucide-react';
+import { Droplets, Settings2, Snowflake, Star, Thermometer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -74,8 +74,8 @@ export function SnowmakingCard({ stations, onSelectStation }: { stations: Weathe
         return wb ? { s, ...wb, level: classifyWetBulb(wb.wetBulb, prefs.thresholds) } : null;
       })
       .filter((r): r is NonNullable<typeof r> => r !== null)
-      .sort((a, b) => a.wetBulb - b.wetBulb),
-    [stations, prefs.thresholds],
+      .sort((a, b) => Number(b.s.id === prefs.favorite) - Number(a.s.id === prefs.favorite) || a.wetBulb - b.wetBulb),
+    [stations, prefs.thresholds, prefs.favorite],
   );
 
   const working = rows.filter((r) => r.level !== 'no').length;
@@ -106,7 +106,7 @@ export function SnowmakingCard({ stations, onSelectStation }: { stations: Weathe
               className="flex w-full items-center gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-muted/50"
             >
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{s.name}</p>
+                <p className="flex items-center gap-1 truncate text-sm font-semibold">{s.id === prefs.favorite && <Star className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" aria-label="Preferita" />}<span className="truncate">{s.name}</span></p>
                 <p className="flex flex-wrap items-center gap-x-3 text-[11px] text-muted-foreground">
                   <span>{s.altitude} m</span>
                   <span className="inline-flex items-center gap-1"><Thermometer className="h-3 w-3" />{s.weather.temperature.toFixed(1)}°</span>

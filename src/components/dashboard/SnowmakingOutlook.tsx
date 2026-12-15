@@ -22,7 +22,7 @@ function dayShort(iso: string): string {
 const hhmm = (iso: string) => iso.slice(11, 16);
 
 /** Finestra utile per l'innevamento: bulbo umido previsto ora per ora sulle prossime 72 ore. */
-export function SnowmakingOutlook({ stations }: { stations: WeatherStation[] }) {
+export function SnowmakingOutlook({ stations, hideChips = false }: { stations: WeatherStation[]; hideChips?: boolean }) {
   const { prefs } = usePreferences();
   const points = useMemo(
     () => stations
@@ -66,7 +66,7 @@ export function SnowmakingOutlook({ stations }: { stations: WeatherStation[] }) 
 
       {cur && (
         <>
-          <div className="flex flex-wrap gap-1.5">
+          <div className={hideChips ? 'hidden' : 'flex flex-wrap gap-1.5'}>
             {perStation.map(({ s, windows }) => (
               <button
                 key={s.id}

@@ -8,10 +8,12 @@ export interface Preferences {
   profile: ProfileId;
   theme: ThemeMode;
   thresholds: SnowmakingThresholds;
+  /** stazione preferita (id): sempre per prima e aperta all'avvio nel profilo piste */
+  favorite: string | null;
 }
 
 const KEY = 'swm-preferences-v1';
-const DEFAULTS: Preferences = { profile: 'nessuno', theme: 'chiaro', thresholds: DEFAULT_THRESHOLDS };
+const DEFAULTS: Preferences = { profile: 'nessuno', theme: 'chiaro', thresholds: DEFAULT_THRESHOLDS, favorite: null };
 
 function isOldDefault(t: Partial<SnowmakingThresholds> | undefined): boolean {
   return !!t && OLD_DEFAULT_THRESHOLDS.some((o) => t.optimal === o.optimal && t.good === o.good && t.limit === o.limit);
@@ -26,6 +28,7 @@ function read(): Preferences {
       profile: PROFILES.some((x) => x.id === p.profile) ? (p.profile as ProfileId) : DEFAULTS.profile,
       theme: p.theme === 'scuro' || p.theme === 'auto' ? p.theme : 'chiaro',
       thresholds: isOldDefault(p.thresholds) ? DEFAULT_THRESHOLDS : sanitizeThresholds(p.thresholds),
+      favorite: typeof p.favorite === 'string' && p.favorite ? p.favorite : null,
     };
   } catch {
     return DEFAULTS; // storage non disponibile o dati corrotti
@@ -51,6 +54,7 @@ export function usePreferences() {
     setProfile: useCallback((profile: ProfileId) => update({ profile }), []),
     setTheme: useCallback((theme: ThemeMode) => update({ theme }), []),
     setThresholds: useCallback((t: Partial<SnowmakingThresholds>) => update({ thresholds: sanitizeThresholds({ ...current.thresholds, ...t }) }), []),
+    setFavorite: useCallback((favorite: string | null) => update({ favorite }), []),
     resetThresholds: useCallback(() => update({ thresholds: DEFAULT_THRESHOLDS }), []),
   };
 }
