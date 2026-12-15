@@ -1,4 +1,6 @@
-import { StationAlert } from '@/lib/windAlerts';
+import { StationAlert, dataAgeHours, MAX_DATA_AGE_HOURS } from '@/lib/windAlerts';
+import { WeatherStation } from '@/types/weather';
+import { LEVEL_LABEL, SnowmakingThresholds, classifyWetBulb, stationWetBulb } from '@/lib/snowmaking';
 
 /**
  * Notifiche del browser per gli stessi avvisi del campanello.
@@ -92,7 +94,7 @@ function isNotifiable(alert: StationAlert): boolean {
   return alert.kind === 'hydro' || alert.isRecent;
 }
 
-async function show(title: string, body: string, tag: string) {
+export async function show(title: string, body: string, tag: string) {
   const options: NotificationOptions = {
     body,
     tag,
@@ -153,4 +155,49 @@ export async function notifyNewAlerts(alerts: StationAlert[]) {
 
 export async function sendTestNotification() {
   await show('Notifiche attive', 'Riceverai qui gli avvisi di vento forte e di livello dei torrenti.', 'swm-test');
+}
+
+// ─── Notifica "si può innevare" ───
+
+const KEY_SNOW = 'swm-snow-notify-state';
+type SnowState = Record<string, { ok: boolean; sentAt: number }>;
+const t1 = (v: number) => v.toFixed(1).replace('.', ',').replace('-', '−');
+
+/** Dimentica lo stato delle stazioni: alla riattivazione la prima lettura non genera notifiche. */
+export function resetSnowNotifyState(ids: string[]) {
+  const st = readJson<SnowState>(KEY_SNOW, {});
+  for (const id of ids) delete st[id];
+  writeJson(KEY_SNOW, st);
+}
+
+/**
+ * Notifica quando una stazione scelta passa da "non si può innevare" a "si può" (bulbo umido sotto la soglia "al limite").
+ * Si controlla a ogni aggiornamento dei dati; la stessa stazione non è rinotificata prima di 3 ore.
+ */
+export async function notifySnowmaking(stations: WeatherStation[], ids: string[], thresholds: SnowmakingThresholds) {
+  if (!notificationsEnabled() || ids.length === 0) return;
+  const now = Date.now();
+  const st = readJson<SnowState>(KEY_SNOW, {});
+  let changed = false;
+  for (const s of stations) {
+    if (!ids.includes(s.id)) continue;
+    const age = dataAgeHours(s.lastUpdate);
+    if (age != null && age > MAX_DATA_AGE_HOURS) continue; // dati vecchi: nessun cambio di stato
+    const wb = stationWetBulb(s);
+    if (!wb) continue;
+    const level = classifyWetBulb(wb.wetBulb, thresholds);
+    const ok = level !== 'no';
+    const prev = st[s.id];
+    let sentAt = prev?.sentAt ?? 0;
+    if (ok && prev && !prev.ok && now - sentAt > COOLDOWN_MS) {
+      sentAt = now;
+      await show(
+        `Si può innevare - ${s.name}`,
+        `Bulbo umido ${t1(wb.wetBulb)}° (${LEVEL_LABEL[level]}) · aria ${t1(s.weather.temperature)}°, umidità ${Math.round(s.weather.humidity)}%`,
+        `snow-${s.id}`,
+      );
+    }
+    if (!prev || prev.ok !== ok || prev.sentAt !== sentAt) { st[s.id] = { ok, sentAt }; changed = true; }
+  }
+  if (changed) writeJson(KEY_SNOW, st);
 }

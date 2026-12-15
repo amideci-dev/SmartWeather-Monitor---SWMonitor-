@@ -27,7 +27,7 @@ import { WebcamsSection } from '@/components/dashboard/WebcamsSection';
 import { WebcamCard } from '@/components/dashboard/WebcamCard';
 import { stationWebcams } from '@/data/mockWebcams';
 import { generateWindAlerts, generateHydroAlerts, StationAlert } from '@/lib/windAlerts';
-import { notifyNewAlerts } from '@/lib/notifications';
+import { notifyNewAlerts, notifySnowmaking } from '@/lib/notifications';
 import { useLiveWeatherData, useManualRefresh } from '@/hooks/useLiveWeatherData';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { FONDOVALLE_IDS } from '@/components/dashboard/StationsSummary';
@@ -170,6 +170,11 @@ const Index = () => {
     return generateHydroAlerts(hydrometers.filter((h) => liveIds.has(h.id)));
   }, [hydrometers, liveData]);
   const allAlerts: StationAlert[] = useMemo(() => [...windAlerts, ...hydroAlerts], [windAlerts, hydroAlerts]);
+
+  // Notifica "si può innevare" per le stazioni scelte
+  useEffect(() => {
+    if (liveData) void notifySnowmaking(stations, prefs.snowNotify, prefs.thresholds);
+  }, [liveData, stations, prefs.snowNotify, prefs.thresholds]);
 
   // Notifica del browser per gli avvisi nuovi, a ogni aggiornamento dei dati reali
   useEffect(() => {

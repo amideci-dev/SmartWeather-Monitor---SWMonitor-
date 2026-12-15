@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { WeatherStation } from '@/types/weather';
 import { SnowmakingOutlook } from './SnowmakingOutlook';
 import { SnowmakingFaq } from './SnowmakingFaq';
+import { SnowNotifyToggle } from './SnowNotifyToggle';
 import { usePreferences } from '@/lib/preferences';
 import {
   classifyWetBulb, DEFAULT_THRESHOLDS, LEVEL_LABEL, SnowmakingLevel, stationWetBulb,
@@ -124,6 +125,7 @@ export function SnowmakingCard({ stations, onSelectStation }: { stations: Weathe
             </button>
           );
         })}
+        <SnowNotifyToggle stationIds={stations.map((s) => s.id)} label="Abilita notifica soglia (tutte le stazioni di pista)" />
         <SnowmakingOutlook stations={stations} />
         <p className="pt-1 text-[11px] text-muted-foreground">
           Bulbo umido: misurato dalla stazione se disponibile, altrimenti calcolato da temperatura, umidità e pressione (stimata dalla quota).

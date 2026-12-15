@@ -10,6 +10,7 @@ import { WindOutlook } from './WindOutlook';
 import { WeatherCard } from './WeatherCard';
 import { WindCard } from './WindCard';
 import { FavoriteStar } from './FavoriteStar';
+import { SnowNotifyToggle } from './SnowNotifyToggle';
 
 const hasWind = (s: WeatherStation) => !!s.urls.wind || s.source === 'wunderground' || !!s.hasWindSensor;
 const t1 = (v: number) => v.toFixed(1).replace('.', ',').replace('-', '−');
@@ -70,6 +71,7 @@ export function StationFocus({ station, onBack, backLabel }: { station: WeatherS
         </div>
       )}
 
+      <SnowNotifyToggle stationIds={[station.id]} label="Abilita notifica soglia per questa stazione" />
       <SnowmakingOutlook stations={[station]} hideChips />
       <WindOutlook station={station} />
 
