@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Droplets, Settings2, Snowflake, Star, Thermometer } from 'lucide-react';
+import { ChevronDown, Droplets, Settings2, Snowflake, Star, Thermometer } from 'lucide-react';
+import { StationFocus } from './StationFocus';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -80,6 +81,10 @@ export function SnowmakingCard({ stations, onSelectStation }: { stations: Weathe
   );
 
   const working = rows.filter((r) => r.level !== 'no').length;
+  // Stazione preferita: sempre per prima e già aperta (con i suoi dettagli), le altre sotto in forma compatta
+  const fav = stations.find((s) => s.id === prefs.favorite) ?? null;
+  const [favOpen, setFavOpen] = useState(true);
+  const others = fav ? rows.filter((r) => r.s.id !== fav.id) : rows;
 
   return (
     <Card>
@@ -98,7 +103,24 @@ export function SnowmakingCard({ stations, onSelectStation }: { stations: Weathe
         </p>
       </CardHeader>
       <CardContent className="space-y-2">
-        {rows.map(({ s, wetBulb, source, level }) => {
+        {fav && (
+          <div className="rounded-lg border border-warning/40 bg-warning/5">
+            <button
+              onClick={() => setFavOpen((o) => !o)}
+              aria-expanded={favOpen}
+              className="flex w-full items-center gap-2 p-3 text-left"
+            >
+              <Star className="h-4 w-4 shrink-0 fill-warning text-warning" />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{fav.name}</span>
+              <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">
+                {favOpen ? 'Aperta' : 'Chiusa'}
+              </span>
+              <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${favOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {favOpen && <div className="border-t border-warning/30 p-3"><StationFocus station={fav} /></div>}
+          </div>
+        )}
+        {others.map(({ s, wetBulb, source, level }) => {
           const trend = s.weather.temperatureTrendValue;
           return (
             <button

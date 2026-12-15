@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { ClipboardList, Radio, Waves, Mountain, LayoutGrid, Snowflake, Camera, RefreshCw, X, Activity, CloudSun } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -194,14 +194,6 @@ const Index = () => {
   const closeFocus = useCallback(() => { setFocusId(null); scrollToSnow(); }, []);
   const focusStation = focusId ? pisteStations.find((s) => s.id === focusId) ?? null : null;
 
-  // La stazione preferita si apre da sola, una volta, all'avvio
-  const favApplied = useRef(false);
-  useEffect(() => {
-    if (favApplied.current || !prefs.favorite) return;
-    if (!pisteStations.some((s) => s.id === prefs.favorite)) return;
-    favApplied.current = true;
-    setFocusId(prefs.favorite);
-  }, [prefs.favorite, pisteStations]);
 
   return (
     <div className="h-screen bg-background flex flex-col overflow-hidden">

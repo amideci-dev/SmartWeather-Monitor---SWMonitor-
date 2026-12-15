@@ -26,7 +26,7 @@ function Now({ icon, label, value, sub }: { icon: React.ReactNode; label: string
 }
 
 /** Vista di una sola stazione: valori di adesso, finestre di innevamento e previsione del vento. */
-export function StationFocus({ station, onBack, backLabel }: { station: WeatherStation; onBack: () => void; backLabel: string }) {
+export function StationFocus({ station, onBack, backLabel }: { station: WeatherStation; onBack?: () => void; backLabel?: string }) {
   const { prefs } = usePreferences();
   const [full, setFull] = useState(false);
   const wb = useMemo(() => stationWetBulb(station), [station]);
@@ -37,9 +37,11 @@ export function StationFocus({ station, onBack, backLabel }: { station: WeatherS
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" onClick={onBack} className="gap-1.5">
-          <ArrowLeft className="h-4 w-4" />{backLabel}
-        </Button>
+        {onBack && (
+          <Button variant="outline" size="sm" onClick={onBack} className="gap-1.5">
+            <ArrowLeft className="h-4 w-4" />{backLabel}
+          </Button>
+        )}
         <FavoriteStar stationId={station.id} className="ml-auto" />
       </div>
 
